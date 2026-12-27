@@ -14,7 +14,9 @@ final class Store: ObservableObject {
         let folder = URL.documentsDirectory
         file = folder.appending(path: "trackr.json")
         var loaded = AppData()
-        if let raw = try? Data(contentsOf: file) {
+        if Demo.on {
+            loaded = Demo.data
+        } else if let raw = try? Data(contentsOf: file) {
             if let decoded = try? JSONDecoder().decode(AppData.self, from: raw) {
                 loaded = decoded
             } else {
@@ -27,6 +29,7 @@ final class Store: ObservableObject {
     }
 
     private func save() {
+        guard !Demo.on else { return }
         guard let raw = try? JSONEncoder().encode(data) else { return }
         try? raw.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

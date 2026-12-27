@@ -12,6 +12,7 @@ final class StepCounter: ObservableObject {
     private var day = ""
 
     func start(for date: Date) {
+        guard !Demo.on else { steps = 6480; return }
         let key = Day.key(date)
         let status = CMPedometer.authorizationStatus()
         blocked = status == .denied || status == .restricted || !CMPedometer.isStepCountingAvailable()

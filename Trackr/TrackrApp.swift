@@ -33,9 +33,9 @@ struct RootView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepCounter
     @Environment(\.scenePhase) private var phase
-    @State private var tab = AppTab.today
-    @State private var adding = false
-    @State private var training = false
+    @State private var tab = Demo.tab
+    @State private var adding = Demo.sheet == "add"
+    @State private var training = Demo.sheet == "train"
     private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     private var theme: Theme { store.theme }

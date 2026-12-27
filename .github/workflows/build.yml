@@ -1,6 +1,7 @@
 name: Build app
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,7 +10,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Make the Xcode project
         run: |
           brew install xcodegen
@@ -29,7 +30,10 @@ jobs:
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/Trackr.app Payload/
           zip -qry Trackr.ipa Payload
-      - uses: actions/upload-artifact@v4
+          file Payload/Trackr.app/Trackr
+          plutil -p Payload/Trackr.app/Info.plist | grep -E "BundleId|DisplayName|MinimumOS|Motion|DTSDKName"
+          ls -lh Trackr.ipa Payload/Trackr.app
+      - uses: actions/upload-artifact@v5
         with:
           name: Trackr-ipa
           path: Trackr.ipa
