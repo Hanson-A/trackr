@@ -1,0 +1,248 @@
+import SwiftUI
+
+let outlineWidth: CGFloat = 1.6
+
+struct Icon: View {
+    var name: String
+    var size: CGFloat = 24
+    init(_ name: String, size: CGFloat = 24) {
+        self.name = name
+        self.size = size
+    }
+    var body: some View {
+        Image("icon-" + name)
+            .renderingMode(.template)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The main flat button. `quiet` is the plain version next to it.
+struct FlatButton: ButtonStyle {
+    @Environment(\.theme) private var theme
+    var quiet = false
+    var height: CGFloat = 54
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(quiet ? theme.ink : theme.onAction)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(quiet ? theme.quietButton : theme.action, in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(quiet ? (theme.isDark ? theme.quietButton : theme.outline) : theme.actionOutline,
+                                       lineWidth: outlineWidth)
+            }
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(Capsule())
+    }
+}
+
+struct FlatToggle: ToggleStyle {
+    @Environment(\.theme) private var theme
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.2)) { configuration.isOn.toggle() }
+        } label: {
+            HStack {
+                configuration.label
+                Spacer(minLength: 12)
+                track(configuration.isOn)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+        }
+    }
+    private func track(_ on: Bool) -> some View {
+        Capsule()
+            .fill(on ? theme.action : theme.surface)
+            .overlay { Capsule().strokeBorder(on ? theme.actionOutline : theme.outline, lineWidth: outlineWidth) }
+            .overlay(alignment: on ? .trailing : .leading) {
+                Circle()
+                    .fill(on ? theme.knob : (theme.isDark ? theme.outline : theme.surface))
+                    .overlay { Circle().strokeBorder(theme.isDark ? Color.clear : theme.outline, lineWidth: outlineWidth) }
+                    .frame(width: 22, height: 22)
+                    .padding(4)
+            }
+            .frame(width: 54, height: 30)
+    }
+}
+
+struct Tick: View {
+    @Environment(\.theme) private var theme
+    var on: Bool
+    var body: some View {
+        ZStack {
+            Circle().fill(on ? theme.action : theme.surface)
+            Circle().strokeBorder(on ? theme.actionOutline : theme.outline, lineWidth: outlineWidth)
+            if on { Icon("check", size: 14).foregroundStyle(theme.onAction) }
+        }
+        .frame(width: 28, height: 28)
+        .frame(width: 44, height: 44)
+        .contentShape(Rectangle())
+    }
+}
+
+struct ProgressLine: View {
+    @Environment(\.theme) private var theme
+    var value: Double
+    var color: Color
+    var body: some View {
+        GeometryReader { box in
+            ZStack(alignment: .leading) {
+                theme.surface
+                color.frame(width: box.size.width * min(1, max(0, value)))
+            }
+            .clipShape(Capsule())
+            .overlay { Capsule().strokeBorder(theme.outline, lineWidth: outlineWidth) }
+        }
+        .frame(height: 12)
+    }
+}
+
+struct Card<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) { content }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.card, in: RoundedRectangle(cornerRadius: 28))
+            .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(theme.outline, lineWidth: outlineWidth) }
+    }
+}
+
+struct PageTitle: View {
+    @Environment(\.theme) private var theme
+    var title: String
+    var subtitle: String?
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(title).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
+            if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(theme.secondary) }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct SectionTitle: View {
+    @Environment(\.theme) private var theme
+    var title: String
+    var detail: String?
+    var body: some View {
+        HStack {
+            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Spacer()
+            if let detail { Text(detail).font(.subheadline).foregroundStyle(theme.secondary) }
+        }
+    }
+}
+
+struct Line: View {
+    @Environment(\.theme) private var theme
+    var body: some View { theme.divider.frame(height: 1) }
+}
+
+/// The scrolling page every tab uses, with room for the bar at the bottom.
+struct Page<Content: View>: View {
+    @Environment(\.theme) private var theme
+    @ViewBuilder var content: Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) { content }
+                .padding(.horizontal, 24)
+                .padding(.top, 16)
+                .padding(.bottom, 120)
+        }
+        .scrollIndicators(.hidden)
+        .background(theme.background)
+    }
+}
+
+struct Field: View {
+    @Environment(\.theme) private var theme
+    var title: String
+    var prompt: String
+    @Binding var text: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.footnote).foregroundStyle(theme.secondary)
+            TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(theme.secondary))
+                .font(.title3.weight(.semibold))
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.outline, lineWidth: outlineWidth) }
+    }
+}
+
+struct NumberRow: View {
+    @Environment(\.theme) private var theme
+    var title: String
+    var unit = ""
+    @Binding var value: Int
+    var body: some View {
+        HStack {
+            Text(title).font(.headline)
+            Spacer()
+            TextField("0", value: $value, format: .number)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .font(.headline)
+                .frame(width: 90)
+                .accessibilityLabel(title)
+            if !unit.isEmpty { Text(unit).foregroundStyle(theme.secondary) }
+        }
+        .frame(minHeight: 48)
+    }
+}
+
+struct WeekdayPicker: View {
+    @Environment(\.theme) private var theme
+    @Binding var days: Set<Int>
+    var body: some View {
+        HStack {
+            ForEach(1...7, id: \.self) { day in
+                let on = days.contains(day)
+                Button {
+                    if on { days.remove(day) } else { days.insert(day) }
+                } label: {
+                    Text(Day.letters[day - 1])
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(on ? theme.onHighlight : theme.ink)
+                        .frame(width: 42, height: 42)
+                        .background(on ? theme.highlight : theme.surface, in: Circle())
+                        .overlay { Circle().strokeBorder(theme.outline, lineWidth: outlineWidth) }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Day.names[day - 1])
+                .accessibilityAddTraits(on ? .isSelected : [])
+                if day < 7 { Spacer(minLength: 0) }
+            }
+        }
+    }
+}
+
+/// A time that can also be "any time".
+struct TimeRow: View {
+    @Binding var minutes: Int?
+    private var on: Binding<Bool> {
+        Binding(get: { minutes != nil }, set: { minutes = $0 ? 9 * 60 : nil })
+    }
+    private var date: Binding<Date> {
+        Binding(get: { Day.date(minutes: minutes ?? 540) }, set: { minutes = Day.minutes($0) })
+    }
+    var body: some View {
+        VStack(spacing: 8) {
+            Toggle("Set a time", isOn: on).font(.headline)
+            if minutes != nil {
+                DatePicker("Time", selection: date, displayedComponents: .hourAndMinute)
+            }
+        }
+    }
+}
