@@ -171,7 +171,7 @@ struct Field: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.footnote).foregroundStyle(theme.secondary)
-            TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(theme.secondary))
+            TextField(title, text: $text, prompt: Text("e.g. " + prompt).foregroundStyle(theme.secondary.opacity(0.6)))
                 .font(.title3.weight(.semibold))
         }
         .padding(.horizontal, 18)

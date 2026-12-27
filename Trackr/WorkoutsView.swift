@@ -175,7 +175,7 @@ struct WorkoutsView: View {
 
     private func subtitle(_ routine: WorkoutRoutine) -> String {
         let exercises = count(routine.exercises.count, "exercise")
-        return routine.weekdays.isEmpty ? exercises : exercises + ", " + Day.list(routine.weekdays)
+        return routine.weekdays.isEmpty ? exercises : exercises + ", " + (routine.weekdays.count == 7 ? "every day" : Day.list(routine.weekdays))
     }
 
     @ViewBuilder private var records: some View {

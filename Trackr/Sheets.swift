@@ -166,7 +166,7 @@ struct ItemSheet: View {
                    canSave: !trimmed(item.title).isEmpty && !(item.isRoutine && item.weekdays.isEmpty),
                    save: save, delete: exists ? { store.data.items.removeAll { $0.id == item.id } } : nil) {
             Field(title: "Name", prompt: item.isRoutine ? "Water the plants" : "Finish the lab report", text: $item.title)
-            Field(title: "Note", prompt: "Optional", text: $item.note)
+            Field(title: "Note (optional)", prompt: "Bring the textbook", text: $item.note)
             if item.isRoutine {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Repeat on").font(.headline)

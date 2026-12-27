@@ -3,9 +3,6 @@
 name: Screenshots
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["Trackr/**", ".github/workflows/screens.yml"]
 permissions:
   contents: write
 jobs:
