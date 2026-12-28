@@ -164,7 +164,9 @@ struct YouView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Everything you add stays on this phone. Deleting the app deletes it too.")
                 .font(.footnote).foregroundStyle(theme.secondary)
-            Text("Exercise drawings adapted from [Everkinetic](https://github.com/everkinetic/data) via [open-exercise-muscles](https://github.com/ABaiMate/open-exercise-muscles), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Exercise list and photos from [free-exercise-db](https://github.com/yuhonas/free-exercise-db).")
+            Text("Exercise data by [RepDB (repdb.co)](https://repdb.co)")
+                .font(.footnote).foregroundStyle(theme.secondary)
+            Text("Some exercise drawings adapted from [Everkinetic](https://github.com/everkinetic/data) via [open-exercise-muscles](https://github.com/ABaiMate/open-exercise-muscles), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Exercise list and photos from [free-exercise-db](https://github.com/yuhonas/free-exercise-db).")
                 .font(.footnote).foregroundStyle(theme.secondary)
             ShareLink(item: store.backup, preview: SharePreview("Trackr backup")) {
                 Label { Text("Export my data") } icon: { Icon("share", size: 18) }
