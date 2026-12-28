@@ -1,0 +1,317 @@
+import Foundation
+import FoundationModels
+
+/// The food list that ships with the app: USDA data, public domain, works offline.
+final class FoodList: @unchecked Sendable {
+    static let shared = FoodList()
+
+    private struct Row { var item: FoodItem; var words: [String]; var name: String; var common: Bool }
+    private lazy var rows: [Row] = Self.load()
+    private let lock = NSLock()
+
+    private static func load() -> [Row] {
+        guard let url = Bundle.main.url(forResource: "foods", withExtension: "json"), let raw = try? Data(contentsOf: url),
+              let list = try? JSONSerialization.jsonObject(with: raw) as? [[Any]] else { return [] }
+        let kinds: [FoodKind] = [.meal, .snack, .fruit, .drink]
+        return list.compactMap { r in
+            guard r.count == 13, let id = r[0] as? Int, let name = r[1] as? String else { return nil }
+            func n(_ i: Int) -> Double { (r[i] as? NSNumber)?.doubleValue ?? 0 }
+            func maybe(_ i: Int) -> Double? { n(i) < 0 ? nil : n(i) }
+            let portions = (r[12] as? [[Any]] ?? []).compactMap { p -> Portion? in
+                guard p.count == 2, let label = p[0] as? String, let grams = (p[1] as? NSNumber)?.doubleValue else { return nil }
+                return Portion(label: label, grams: grams)
+            }
+            let common = n(2) == 1
+            let item = FoodItem(id: "usda-\(id)", name: name, kind: kinds[min(3, max(0, Int(n(3))))],
+                                per100: Nutrients(kcal: n(4), protein: n(5), carbs: n(6), fat: n(7), fiber: maybe(8), sugar: maybe(9),
+                                                  satFat: maybe(10), sodium: maybe(11)),
+                                portions: portions, isCommon: common)
+            return Row(item: item, words: Self.words(name), name: name.lowercased(), common: common)
+        }
+    }
+
+    /// Lowercase words with plurals trimmed, so "eggs" finds "egg".
+    static func words(_ text: String) -> [String] {
+        text.lowercased().folding(options: .diacriticInsensitive, locale: nil)
+            .split { !$0.isLetter && !$0.isNumber && $0 != "%" }
+            .map { word in
+                var w = String(word)
+                if w.count > 4, w.hasSuffix("ies") { w = String(w.dropLast(3)) + "y" }
+                else if w.count > 4, w.hasSuffix("oes") { w.removeLast(2) }
+                else if w.count > 3, w.hasSuffix("s"), !w.hasSuffix("ss") { w.removeLast() }
+                return w
+            }
+    }
+
+    /// Lower is better, nil is no match. Whole words beat beginnings of words, everyday foods beat the rest.
+    static func score(_ wanted: [String], _ words: [String], common: Bool) -> Double? {
+        var score = common ? 0.0 : 30
+        for w in wanted {
+            if let i = words.firstIndex(of: w) { score += Double(min(i, 6)) * 2 }
+            else if let i = words.firstIndex(where: { $0.hasPrefix(w) }) { score += 8 + Double(min(i, 6)) * 2 }
+            else { return nil }
+        }
+        return score + Double(words.count) * 1.5
+    }
+
+    func search(_ text: String, limit: Int = 40) -> [FoodItem] {
+        let wanted = Self.words(text)
+        guard !wanted.isEmpty else { return [] }
+        lock.lock(); defer { lock.unlock() }
+        return rows.compactMap { row in Self.score(wanted, row.words, common: row.common).map { (row.item, $0) } }
+            .sorted { $0.1 < $1.1 }.prefix(limit).map(\.0)
+    }
+}
+
+/// Packaged foods and barcodes, from openfoodfacts.org. Needs the internet.
+enum OpenFoodFacts {
+    enum Problem: Error { case offline, notFound }
+    private static let fields = "code,product_name,brands,nutriments,serving_size,serving_quantity,categories_tags"
+
+    private static func get(_ url: URL?) async throws -> [String: Any] {
+        guard let url else { throw Problem.notFound }
+        var request = URLRequest(url: url, timeoutInterval: 12)
+        request.setValue("Trackr/0.5 (iOS; personal app; github.com/Hanson-A)", forHTTPHeaderField: "User-Agent")
+        let answer: (Data, URLResponse)
+        do { answer = try await URLSession.shared.data(for: request) } catch { throw Problem.offline }
+        if (answer.1 as? HTTPURLResponse)?.statusCode == 404 { throw Problem.notFound }
+        guard (answer.1 as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: answer.0) as? [String: Any] else { throw Problem.offline }
+        return json
+    }
+
+    static func product(_ barcode: String) async throws -> FoodItem {
+        let digits = barcode.filter(\.isNumber)
+        guard digits.count >= 6 else { throw Problem.notFound }
+        let json = try await get(URL(string: "https://world.openfoodfacts.org/api/v2/product/\(digits).json?fields=\(fields)"))
+        guard let product = json["product"] as? [String: Any], let item = food(product, code: digits) else { throw Problem.notFound }
+        return item
+    }
+
+    static func search(_ text: String) async throws -> [FoodItem] {
+        var parts = URLComponents(string: "https://search.openfoodfacts.org/search")
+        parts?.queryItems = [URLQueryItem(name: "q", value: text), URLQueryItem(name: "page_size", value: "25"),
+                             URLQueryItem(name: "fields", value: fields)]
+        let json = try await get(parts?.url)
+        let hits = json["hits"] as? [[String: Any]] ?? json["products"] as? [[String: Any]] ?? []
+        var seen = Set<String>()
+        return hits.compactMap { food($0, code: $0["code"] as? String ?? UUID().uuidString) }
+            .filter { seen.insert("\($0.name)|\($0.brand ?? "")|\(Int($0.per100.kcal))".lowercased()).inserted }
+    }
+
+    static func food(_ p: [String: Any], code: String) -> FoodItem? {
+        func number(_ any: Any?) -> Double? {
+            (any as? NSNumber)?.doubleValue ?? (any as? String).flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
+        }
+        guard let name = (p["product_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+              let n = p["nutriments"] as? [String: Any] else { return nil }
+        guard let kcal = number(n["energy-kcal_100g"]) ?? number(n["energy_100g"]).map({ $0 / 4.184 }), kcal >= 0, kcal <= 950 else { return nil }
+        let brand = (p["brands"] as? [String])?.first ?? (p["brands"] as? String)?.split(separator: ",").first.map(String.init)
+        var portions: [Portion] = []
+        if let grams = number(p["serving_quantity"]), grams > 0, grams < 2000 {
+            let size = (p["serving_size"] as? String)?.trimmingCharacters(in: .whitespaces) ?? "\(grams.formatted()) g"
+            portions.append(Portion(label: "1 serving (\(size))", grams: grams))
+        }
+        portions.append(Portion(label: "100 g", grams: 100))
+        let tags = (p["categories_tags"] as? [String] ?? []).joined(separator: " ")
+        let kind: FoodKind = tags.contains("beverages") ? .drink : tags.contains("snacks") || tags.contains("desserts") ? .snack : .meal
+        return FoodItem(id: "off-" + code, name: name, brand: brand?.trimmingCharacters(in: .whitespaces), kind: kind,
+                        per100: Nutrients(kcal: kcal, protein: number(n["proteins_100g"]) ?? 0, carbs: number(n["carbohydrates_100g"]) ?? 0,
+                                          fat: number(n["fat_100g"]) ?? 0, fiber: number(n["fiber_100g"]), sugar: number(n["sugars_100g"]),
+                                          satFat: number(n["saturated-fat_100g"]), sodium: number(n["sodium_100g"]).map { $0 * 1000 }),
+                        portions: portions, source: .openFoodFacts)
+    }
+}
+
+/// Turns "2 eggs, toast with butter and a coffee" into foods.
+enum MealReader {
+    struct Part: Identifiable, Equatable {
+        var id = UUID()
+        var text: String
+        var food: FoodItem?
+        var portion = Portion.gram
+        var amount = 1.0
+    }
+
+    @Generable struct Spoken {
+        @Guide(description: "Each separate food or drink that was eaten, in order") var foods: [SpokenFood]
+    }
+    @Generable struct SpokenFood {
+        @Guide(description: "Plain food name without the amount, for example boiled egg") var name: String
+        @Guide(description: "How many units were eaten. 1 if it isn't said") var quantity: Double
+        @Guide(description: "Unit such as g, oz, cup, tbsp, slice, bowl or can. Empty if there is none") var unit: String
+    }
+
+    static var usesAppleIntelligence: Bool { SystemLanguageModel.default.availability == .available }
+
+    /// Apple's on-device model splits the sentence when the phone has it. The numbers always come from the food list.
+    static func read(_ text: String, mine: [FoodItem]) async -> [Part] {
+        if usesAppleIntelligence {
+            let session = LanguageModelSession(instructions: "You split a description of a meal into separate foods. Never add foods that aren't mentioned.")
+            if let answer = try? await session.respond(to: text, generating: Spoken.self), !answer.content.foods.isEmpty {
+                return answer.content.foods.map { part($0.name, quantity: max(0.1, $0.quantity), unit: $0.unit.lowercased(), mine: mine) }
+            }
+        }
+        return split(text).map { piece in
+            let (quantity, unit, name) = measure(piece)
+            return part(name, quantity: quantity, unit: unit, mine: mine)
+        }
+    }
+
+    private static let phrases = ["mac and cheese": "macaroni cheese", "macaroni and cheese": "macaroni cheese", "half and half": "half half cream",
+                                  "sweet and sour": "sweet sour", "fish and chips": "fish sticks, french fries", "pb&j": "peanut butter, jam, 2 slices white bread",
+                                  "pb and j": "peanut butter, jam, 2 slices white bread"]
+
+    static func split(_ text: String) -> [String] {
+        var t = " " + text.lowercased() + " "
+        for (a, b) in phrases { t = t.replacingOccurrences(of: a, with: b) }
+        for word in [" and ", " with ", " plus ", "&", "+", "\n", ";", " then "] { t = t.replacingOccurrences(of: word, with: ",") }
+        return t.split(separator: ",").map { piece in
+            var p = piece.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: ".!?")))
+            for start in ["i had ", "i ate ", "i drank ", "had ", "ate ", "drank ", "some ", "also "] where p.hasPrefix(start) { p.removeFirst(start.count) }
+            return p
+        }.filter { !$0.isEmpty }
+    }
+
+    private static let numbers: [String: Double] = ["a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+                                                    "eight": 8, "nine": 9, "ten": 10, "twelve": 12, "half": 0.5, "couple": 2, "few": 3, "quarter": 0.25]
+    private static let units: [String: String] = [
+        "g": "g", "gram": "g", "grams": "g", "kg": "kg", "oz": "oz", "ounce": "oz", "ounces": "oz", "lb": "lb", "lbs": "lb", "pound": "lb",
+        "ml": "ml", "l": "l", "litre": "l", "liter": "l", "cup": "cup", "cups": "cup", "tbsp": "tbsp", "tablespoon": "tbsp", "tablespoons": "tbsp",
+        "tsp": "tsp", "teaspoon": "tsp", "teaspoons": "tsp", "slice": "slice", "slices": "slice", "piece": "piece", "pieces": "piece",
+        "bowl": "bowl", "bowls": "bowl", "glass": "glass", "glasses": "glass", "mug": "cup", "can": "can", "cans": "can", "bottle": "bottle",
+        "bottles": "bottle", "scoop": "scoop", "scoops": "scoop", "handful": "handful", "handfuls": "handful", "serving": "serving",
+        "servings": "serving", "small": "small", "medium": "medium", "large": "large", "bar": "bar", "bars": "bar"]
+
+    static func measure(_ text: String) -> (Double, String, String) {
+        // "200g" becomes "200 g"
+        let spaced = text.replacingOccurrences(of: #"(\d)([a-z])"#, with: "$1 $2", options: .regularExpression)
+        var words = spaced.split(separator: " ").map(String.init)
+        var quantity: Double?
+        while let word = words.first {
+            if let n = number(word) {
+                // "half a", "a couple", "1 1/2"
+                if let q = quantity { quantity = word.contains("/") ? q + n : q * n } else { quantity = n }
+                words.removeFirst()
+            } else if word == "of" { words.removeFirst() } else { break }
+        }
+        var unit = ""
+        if words.count > 1, let u = units[words[0]] { unit = u; words.removeFirst() }
+        if words.first == "of", words.count > 1 { words.removeFirst() }
+        return (quantity ?? 1, unit, words.joined(separator: " "))
+    }
+
+    private static func number(_ word: String) -> Double? {
+        if let n = Double(word) { return n }
+        if let n = numbers[word] { return n }
+        let parts = word.split(separator: "/").compactMap { Double($0) }
+        return parts.count == 2 && parts[1] > 0 ? parts[0] / parts[1] : nil
+    }
+
+    static func part(_ name: String, quantity: Double, unit rawUnit: String, mine: [FoodItem]) -> Part {
+        let unit = units[rawUnit] ?? rawUnit
+        guard let food = match(name, mine: mine) else { return Part(text: name, amount: quantity) }
+        let (portion, amount) = size(food, quantity, unit)
+        return Part(text: name, food: food, portion: portion, amount: amount)
+    }
+
+    /// Your own foods first, then the built-in list. Extra words are dropped until something fits.
+    static func match(_ name: String, mine: [FoodItem]) -> FoodItem? {
+        var words = FoodList.words(name)
+        while !words.isEmpty {
+            let own = mine.compactMap { item in FoodList.score(words, FoodList.words(item.name), common: true).map { (item, $0) } }
+            if let best = own.min(by: { $0.1 < $1.1 }) { return best.0 }
+            if let found = FoodList.shared.search(words.joined(separator: " "), limit: 1).first { return found }
+            words.removeFirst()
+        }
+        return nil
+    }
+
+    private static func size(_ food: FoodItem, _ quantity: Double, _ unit: String) -> (Portion, Double) {
+        func has(_ word: String) -> Portion? { food.portions.first { FoodList.words($0.label).contains(word) } }
+        let cup = food.portions.first { $0.label.lowercased().hasPrefix("1 cup") }
+        switch unit {
+        case "": return (food.usual, quantity)
+        case "g", "ml": return (.gram, quantity)
+        case "kg", "l": return (.gram, quantity * 1000)
+        case "oz": return (.ounce, quantity)
+        case "lb": return (.gram, (quantity * 453.6).rounded())
+        case "cup", "glass": return cup.map { ($0, quantity) } ?? (.gram, 240 * quantity)
+        case "bowl": return cup.map { ($0, quantity * 1.5) } ?? (.gram, 300 * quantity)
+        case "tbsp":
+            if let p = food.portions.first(where: { $0.label.hasPrefix("1 tbsp") || $0.label.hasPrefix("1 tablespoon") }) { return (p, quantity) }
+            return (.gram, 15 * quantity)
+        case "tsp":
+            if let p = food.portions.first(where: { $0.label.hasPrefix("1 tsp") }) { return (p, quantity) }
+            return (.gram, 5 * quantity)
+        case "handful": return (.gram, 30 * quantity)
+        case "scoop": return (.gram, 32 * quantity)
+        default: return (has(unit) ?? food.usual, quantity)
+        }
+    }
+}
+
+extension Store {
+    // MARK: Food
+
+    func foods(on day: String) -> [FoodEntry] { data.foods.filter { $0.day == day } }
+
+    func isSaved(_ food: FoodItem) -> Bool { data.savedFoods.contains { $0.id == food.id } }
+
+    func toggleSaved(_ food: FoodItem) {
+        if isSaved(food) { data.savedFoods.removeAll { $0.id == food.id } } else { data.savedFoods.insert(food, at: 0) }
+    }
+
+    func log(_ entry: FoodEntry) {
+        if let i = data.foods.firstIndex(where: { $0.id == entry.id }) { data.foods[i] = entry } else { data.foods.append(entry) }
+    }
+
+    /// Copies a meal onto another day as new entries.
+    func copy(_ entries: [FoodEntry], to day: String, meal: Meal? = nil) {
+        data.foods += entries.map { old in
+            var new = old
+            new.id = UUID()
+            new.day = day
+            if let meal { new.meal = meal }
+            return new
+        }
+    }
+
+    /// Different foods you've logged, newest first.
+    var recentFoods: [FoodEntry] {
+        var seen = Set<String>()
+        return Array(data.foods.reversed().filter { seen.insert($0.name.lowercased()).inserted }.prefix(25))
+    }
+
+    /// Foods of your own that a typed meal can use.
+    var ownFoods: [FoodItem] { data.savedMeals.map(\.food) + data.savedFoods + recentFoods.compactMap(\.food) }
+
+    /// A rough estimate: about 0.57 calories per kg per 1,000 steps, and 3.5 METs above rest for lifting.
+    func burned(on day: String, steps: Int) -> Int {
+        guard settings.addBurned else { return 0 }
+        let kg = data.weights.last?.kg ?? 75
+        let walked = settings.showSteps ? Double(steps) / 1000 * kg * 0.57 : 0
+        let minutes = data.workouts.filter { Day.key($0.start) == day }.reduce(0) { $0 + $1.lengthInMinutes }
+        return Int(((walked + 3.5 * kg * Double(minutes) / 60) / 5).rounded()) * 5
+    }
+
+    /// Days in a row with food logged, counting today only once something is in.
+    var foodStreak: Int {
+        let days = Set(data.foods.map(\.day))
+        var day = days.contains(today) ? today : Day.add(-1, to: today)
+        var count = 0
+        while days.contains(day) { count += 1; day = Day.add(-1, to: day) }
+        return count
+    }
+
+    func logWeight(_ kg: Double, on day: String) {
+        data.weights.removeAll { $0.day == day }
+        data.weights.append(WeightEntry(day: day, kg: kg))
+        data.weights.sort { $0.day < $1.day }
+    }
+
+    func weightText(_ kg: Double) -> String {
+        settings.weightInKg ? "\(kg.formatted(.number.precision(.fractionLength(0...1)))) kg"
+            : "\((kg * 2.20462).formatted(.number.precision(.fractionLength(0...1)))) lb"
+    }
+}

@@ -1,24 +1,5 @@
 import SwiftUI
 
-let outlineWidth: CGFloat = 1.6
-
-struct Icon: View {
-    var name: String
-    var size: CGFloat = 24
-    init(_ name: String, size: CGFloat = 24) {
-        self.name = name
-        self.size = size
-    }
-    var body: some View {
-        Image("icon-" + name)
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-}
-
 /// The main flat button. `quiet` is the plain version next to it.
 struct FlatButton: ButtonStyle {
     @Environment(\.theme) private var theme
@@ -168,10 +149,12 @@ struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 20) { content }
+            .environment(\.theme, theme.insideHero)
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.card, in: RoundedRectangle(cornerRadius: 28))
-            .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(theme.outline, lineWidth: outlineWidth) }
+            .foregroundStyle(theme.onHero)
+            .background(theme.hero, in: RoundedRectangle(cornerRadius: 28))
+            .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(theme.heroOutline, lineWidth: outlineWidth) }
     }
 }
 

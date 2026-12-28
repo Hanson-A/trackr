@@ -136,11 +136,14 @@ final class Taps: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.staticTexts["Log food"].waitForExistence(timeout: 3), "+ on Nutrition should open food")
         XCTAssertTrue(app.buttons["Task"].exists)
+        shot("food-home")
+        app.buttons["Quick add"].tap()
+        sleep(1)
         let calories = app.textFields["Calories"]
         calories.tap()
         calories.typeText("250")
         XCTAssertEqual(calories.value as? String, "250", "the zero should not stay in front")
-        shot("food")
+        shot("food-quick")
     }
 
     func test6Themes() {
@@ -148,5 +151,128 @@ final class Taps: XCTestCase {
         open("-tab", "workouts", "-theme", "mono"); shot("workouts-mono")
         open("-sheet", "train"); shot("train-lemon")
         open("-tab", "nutrition", "-theme", "dark"); shot("nutrition-dark")
+    }
+
+    func testAFoodSearch() {
+        open("-tab", "nutrition")
+        app.swipeUp()
+        sleep(1)
+        shot("diary")
+        app.buttons["Add to Lunch"].tap()
+        sleep(1)
+        let search = app.textFields["Search foods"]
+        search.tap()
+        search.typeText("banana")
+        sleep(2)
+        shot("food-search")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Banana'")).firstMatch.tap()
+        sleep(1)
+        shot("portion")
+        XCTAssertTrue(app.staticTexts["105"].exists, "a medium banana is 105 calories")
+        app.buttons["Add"].firstMatch.tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["Done, 1 added"].waitForExistence(timeout: 3))
+        app.buttons["Clear search"].tap()
+        search.tap()
+        search.typeText("oreo\n")
+        sleep(8)
+        shot("food-brands")
+        app.buttons["Close"].firstMatch.tap()
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Banana"].exists)
+        app.buttons["Progress"].tap()
+        sleep(2)
+        shot("progress")
+        app.swipeUp()
+        sleep(1)
+        shot("progress-weight")
+    }
+
+    func testBDescribe() {
+        open("-tab", "nutrition")
+        app.buttons["Add"].firstMatch.tap()
+        app.buttons["Describe"].tap()
+        sleep(1)
+        app.typeText("2 eggs, 2 slices of white bread with a tbsp of butter and a coffee")
+        app.buttons["Find the foods"].tap()
+        sleep(4)
+        shot("describe")
+        for food in ["Egg", "White bread", "Butter", "Coffee, black"] { XCTAssertTrue(app.staticTexts[food].exists, "should find \(food)") }
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add all'")).firstMatch.tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["Done, 4 added"].exists)
+    }
+
+    func testCBarcode() {
+        open("-tab", "nutrition")
+        app.buttons["Add"].firstMatch.tap()
+        app.buttons["Scan"].tap()
+        sleep(1)
+        shot("barcode")
+        app.textFields["Or type the number"].tap()
+        app.typeText("3017620422003")
+        app.buttons["Look it up"].tap()
+        sleep(8)
+        shot("barcode-found")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'nutella'")).firstMatch.exists)
+    }
+
+    func testDFocus() {
+        open("-tab", "focus")
+        shot("focus-setup")
+        app.buttons["Start"].tap()
+        sleep(3)
+        shot("focus-running")
+        XCTAssertTrue(app.staticTexts["3 blocks left"].exists || app.otherElements.matching(NSPredicate(format: "label CONTAINS '3 blocks left'")).firstMatch.exists)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("focus-island")
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(2)
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("focus-lock")
+        sleep(5)
+        shot("focus-lock-later")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let pause = springboard.buttons["Pause"].firstMatch
+        if pause.waitForExistence(timeout: 3) {
+            pause.tap()
+            sleep(3)
+            shot("focus-lock-paused")
+        }
+    }
+
+    func testEWidgetsAndThemes() {
+        for theme in ["lemon", "dark", "ember", "cobalt", "mono"] { open("-sheet", "widgets", "-theme", theme); shot("widgets-" + theme) }
+        app.swipeUp()
+        for theme in ["ember", "cobalt", "sunset", "mint", "signal"] {
+            open("-tab", "today", "-theme", theme); shot("today-" + theme)
+            open("-tab", "nutrition", "-theme", theme); shot("nutrition-" + theme)
+        }
+        open("-tab", "focus", "-theme", "ember"); shot("focus-ember")
+        open("-tab", "you", "-theme", "ember")
+        app.swipeUp()
+        sleep(1)
+        shot("you-themes")
+        app.swipeUp(); app.swipeUp()
+        sleep(1)
+        shot("you-extras")
+    }
+
+    func testFGoals() {
+        open("-tab", "nutrition")
+        app.swipeUp(); app.swipeUp()
+        app.buttons["Goals"].tap()
+        sleep(1)
+        shot("goals")
+        app.swipeUp()
+        sleep(1)
+        shot("goals-bottom")
+        app.buttons["Close"].firstMatch.tap()
+        app.buttons["Add"].firstMatch.tap()
+        app.buttons["Task"].tap()
+        sleep(1)
+        shot("task-form")
     }
 }

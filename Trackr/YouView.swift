@@ -15,6 +15,7 @@ struct YouView: View {
             sections
             colours
             goals
+            extras
             info
         }
         .confirmationDialog("Erase everything in the app?", isPresented: $erasing, titleVisibility: .visible) {
@@ -66,6 +67,8 @@ struct YouView: View {
             show("steps", "Steps", $store.data.settings.showSteps)
             Line()
             show("dumbbell", "Workouts", $store.data.settings.showWorkouts)
+            Line()
+            show("timer", "Focus", $store.data.settings.showFocus)
         }
     }
 
@@ -82,7 +85,7 @@ struct YouView: View {
     private var colours: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle(title: "Colours")
-            HStack(spacing: 32) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 20) {
                 ForEach(ThemeID.allCases) { id in swatch(id) }
             }
         }
@@ -95,6 +98,8 @@ struct YouView: View {
         case .lemon: pair = (Theme.lemon.action, Theme.lemon.card)
         case .mono: pair = (.white, Theme.mono.ink)
         case .dark: pair = (Theme.dark.background, Theme.dark.action)
+        case .ember: pair = (Theme.ember.background, Theme.ember.action)
+        case .cobalt, .sunset, .mint, .signal: pair = (Theme.of(id).hero, Theme.of(id).action)
         }
         return Button { withAnimation { store.data.settings.theme = id } } label: {
             VStack(spacing: 8) {
@@ -160,9 +165,44 @@ struct YouView: View {
         }
     }
 
+    private var extras: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: "Extras")
+            if store.settings.showNutrition {
+                option("Add calories I burn", "Raises the day's goal by an estimate from your steps and workouts.", $store.data.settings.addBurned)
+                Line()
+                Toggle("Remind me to log food", isOn: Binding(get: { !store.settings.foodReminders.isEmpty }, set: { on in
+                    store.data.settings.foodReminders = on ? [13 * 60, 20 * 60] : []
+                    if on { Task { _ = await Reminders.ask() } }
+                })).font(.headline).frame(minHeight: 54)
+                ForEach(store.settings.foodReminders.indices, id: \.self) { i in
+                    DatePicker(i == 0 ? "First" : "Second", selection: Binding(
+                        get: { Day.date(minutes: i < store.settings.foodReminders.count ? store.settings.foodReminders[i] : 0) },
+                        set: { if i < store.settings.foodReminders.count { store.data.settings.foodReminders[i] = Day.minutes($0) } }),
+                        displayedComponents: .hourAndMinute)
+                }
+                Line()
+            }
+            if store.settings.showFocus {
+                option("Keep the Lock Screen timer moving", "Trackr stays awake quietly during a focus session, so the timer goes on to the next block by itself. Uses a little battery.",
+                       $store.data.settings.focus.keepUpdated)
+            }
+        }
+    }
+
+    private func option(_ title: String, _ detail: String, _ on: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(title, isOn: on).font(.headline).frame(minHeight: 48)
+            Text(detail).font(.footnote).foregroundStyle(theme.secondary)
+        }
+        .padding(.bottom, 8)
+    }
+
     private var info: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Everything you add stays on this phone. Deleting the app deletes it too.")
+                .font(.footnote).foregroundStyle(theme.secondary)
+            Text("Food data from the USDA food database and [Open Food Facts](https://openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).")
                 .font(.footnote).foregroundStyle(theme.secondary)
             Text("Exercise data by [RepDB (repdb.co)](https://repdb.co)")
                 .font(.footnote).foregroundStyle(theme.secondary)

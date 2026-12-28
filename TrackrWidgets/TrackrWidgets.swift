@@ -1,0 +1,231 @@
+import ActivityKit
+import CoreMotion
+import SwiftUI
+import WidgetKit
+
+@main
+struct TrackrWidgets: WidgetBundle {
+    var body: some Widget {
+        TasksWidget()
+        MacrosWidget()
+        StepsWidget()
+        WorkoutWidget()
+        FocusWidget()
+        FocusActivity()
+    }
+}
+
+struct Moment: TimelineEntry {
+    var date: Date
+    var glance: Glance
+}
+
+struct Provider: TimelineProvider {
+    /// Widgets that show steps ask the phone for a fresh count.
+    var counts = false
+
+    func placeholder(in context: Context) -> Moment { Moment(date: .now, glance: Glance()) }
+
+    func getSnapshot(in context: Context, completion: @escaping (Moment) -> Void) {
+        load { completion($0) }
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Moment>) -> Void) {
+        load { now in
+            var entries = [now]
+            // At midnight the widget starts the new day by itself.
+            if let data = SharedFiles.read(),
+               let midnight = Calendar.current.nextDate(after: .now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) {
+                entries.append(Moment(date: midnight, glance: Glance(data, steps: 0, now: midnight)))
+            }
+            completion(Timeline(entries: entries, policy: .after(.now.addingTimeInterval(counts ? 20 * 60 : 60 * 60))))
+        }
+    }
+
+    private func load(_ done: @escaping (Moment) -> Void) {
+        guard let data = SharedFiles.read() else { return done(Moment(date: .now, glance: Glance())) }
+        let saved = SharedFiles.readSteps()
+        let last = saved?.day == Day.key(.now) ? saved?.count ?? 0 : 0
+        guard counts, CMPedometer.isStepCountingAvailable(), CMPedometer.authorizationStatus() == .authorized else {
+            return done(Moment(date: .now, glance: Glance(data, steps: last, now: .now)))
+        }
+        let pedometer = CMPedometer()
+        pedometer.queryPedometerData(from: Calendar.current.startOfDay(for: .now), to: .now) { result, _ in
+            let fresh = result?.numberOfSteps.intValue ?? 0
+            _ = pedometer
+            done(Moment(date: .now, glance: Glance(data, steps: max(last, fresh), now: .now)))
+        }
+    }
+}
+
+private extension View {
+    func page(_ glance: Glance, _ link: String) -> some View {
+        self.containerBackground(glance.theme.background, for: .widget).widgetURL(URL(string: "trackr://" + link))
+    }
+}
+
+struct TasksWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "tasks", provider: Provider()) { moment in TasksEntry(glance: moment.glance) }
+            .configurationDisplayName("Tasks")
+            .description("Your most important tasks for today.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+struct TasksEntry: View {
+    @Environment(\.widgetFamily) private var family
+    var glance: Glance
+    var body: some View {
+        Group {
+            switch family {
+            case .systemMedium: TasksGlance(glance: glance, wide: true)
+            case .accessoryInline: Text(glance.tasks.first?.title ?? "All done")
+            case .accessoryRectangular:
+                VStack(alignment: .leading) {
+                    ForEach(glance.tasks.prefix(3)) { row in Text(row.title).font(.system(size: 14, weight: .medium)).lineLimit(1) }
+                    if glance.tasks.isEmpty { Text("All done").font(.headline) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            default: TasksGlance(glance: glance)
+            }
+        }
+        .page(glance, "today")
+    }
+}
+
+struct MacrosWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "macros", provider: Provider()) { moment in MacrosEntry(glance: moment.glance) }
+            .configurationDisplayName("Calories and macros")
+            .description("What you've eaten today.")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
+    }
+}
+
+struct MacrosEntry: View {
+    @Environment(\.widgetFamily) private var family
+    var glance: Glance
+    var body: some View {
+        Group {
+            if family == .accessoryCircular {
+                Gauge(value: min(1, glance.eaten.kcal / Double(max(1, glance.calorieGoal)))) { Text("Cals") } currentValueLabel: {
+                    Text(Int(glance.eaten.kcal), format: .number)
+                }
+                .gaugeStyle(.accessoryCircular)
+            } else {
+                MacrosGlance(glance: glance, wide: family == .systemMedium)
+            }
+        }
+        .page(glance, "nutrition")
+    }
+}
+
+struct StepsWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "steps", provider: Provider(counts: true)) { moment in StepsEntry(glance: moment.glance) }
+            .configurationDisplayName("Steps")
+            .description("Today's steps and your goal.")
+            .supportedFamilies([.systemSmall, .accessoryCircular])
+    }
+}
+
+struct StepsEntry: View {
+    @Environment(\.widgetFamily) private var family
+    var glance: Glance
+    var body: some View {
+        Group {
+            if family == .accessoryCircular {
+                Gauge(value: min(1, Double(glance.steps) / Double(max(1, glance.stepGoal)))) { Icon("steps", size: 14) } currentValueLabel: {
+                    Text(glance.steps, format: .number.notation(.compactName))
+                }
+                .gaugeStyle(.accessoryCircular)
+            } else {
+                StepsGlance(glance: glance)
+            }
+        }
+        .page(glance, "workouts")
+    }
+}
+
+struct WorkoutWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "workout", provider: Provider()) { moment in WorkoutEntry(glance: moment.glance) }
+            .configurationDisplayName("Workout")
+            .description("Today's routine and your last 7 days.")
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct WorkoutEntry: View {
+    @Environment(\.widgetFamily) private var family
+    var glance: Glance
+    var body: some View { WorkoutGlance(glance: glance, wide: family == .systemMedium).page(glance, "workouts") }
+}
+
+struct FocusWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "focus", provider: Provider()) { moment in
+            FocusGlance(glance: moment.glance).page(moment.glance, "focus")
+        }
+        .configurationDisplayName("Focus")
+        .description("Time focused today and this week.")
+        .supportedFamilies([.systemSmall])
+    }
+}
+
+struct FocusActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: FocusAttributes.self) { context in
+            let theme = Theme.of(context.state.theme)
+            FocusLockView(state: context.state, stale: context.isStale)
+                .activityBackgroundTint(theme.background)
+                .activitySystemActionForegroundColor(theme.ink)
+                .widgetURL(URL(string: "trackr://focus"))
+        } dynamicIsland: { context in
+            let theme = Theme.of(context.state.theme)
+            // The island is always black, so light themes borrow the dark theme's colours there.
+            let look = theme.isDark ? theme : Theme.dark
+            let now = context.state.shown(stale: context.isStale)
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(now?.block.label ?? "Done").font(.system(size: 18, weight: .bold))
+                        Text(now?.leftText ?? "Session done").font(.system(size: 13)).foregroundStyle(look.secondary)
+                    }
+                    .padding(.leading, 6)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if let now {
+                        FocusClock(state: now).font(.system(size: 32, weight: .bold)).monospacedDigit()
+                            .multilineTextAlignment(.trailing).frame(maxWidth: 120, alignment: .trailing)
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if let now {
+                        HStack(spacing: 12) {
+                            FocusStrip(state: now, theme: look)
+                            Button(intent: FocusToggleIntent()) {
+                                Icon(now.pausedLeft == nil ? "pause" : "play", size: 16)
+                                    .foregroundStyle(look.onAction).frame(width: 34, height: 34)
+                                    .background(look.action, in: Circle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 6)
+                    }
+                }
+            } compactLeading: {
+                Icon(now?.block.kind == .focus ? "timer" : "coffee", size: 18).foregroundStyle(look.action)
+            } compactTrailing: {
+                if let now {
+                    FocusClock(state: now).monospacedDigit().multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 46).foregroundStyle(look.action)
+                }
+            } minimal: {
+                Icon("timer", size: 16).foregroundStyle(look.action)
+            }
+            .widgetURL(URL(string: "trackr://focus"))
+        }
+    }
+}

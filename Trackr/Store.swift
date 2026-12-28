@@ -20,6 +20,15 @@ final class Store: ObservableObject {
         didSet { if data != oldValue { save() } }
     }
     @Published var now = Date()
+    /// The session that just finished, until you close it.
+    @Published var focusDone: FocusSession?
+    /// A task to start focusing on, sent from Today.
+    @Published var focusOn: DayRow?
+    /// The day open on the Nutrition screen, when it isn't today.
+    @Published var foodDay: String?
+    var focusTimer: Task<Void, Never>?
+
+    static let shared = Store()
 
     private let file: URL
 
@@ -63,59 +72,8 @@ final class Store: ObservableObject {
 
     // MARK: Today
 
-    var rows: [DayRow] {
-        let weekday = Day.weekday(now)
-        let ticks = data.done[today] ?? [:]
-        let later = data.moved[today] ?? [:]
-        var out: [DayRow] = []
-
-        for item in data.items {
-            let isToday = item.isRoutine ? item.weekdays.contains(weekday) : showsOneOff(item)
-            guard isToday else { continue }
-            let key = item.id.uuidString
-            out.append(DayRow(id: key, source: .item(item.id), title: item.title, note: item.note,
-                              icon: item.isRoutine ? "repeat" : "list",
-                              minutes: later[key] ?? item.minutes, doneAt: ticks[key]))
-        }
-        if settings.showMedicine {
-            for dose in doses {
-                var row = dose
-                row.minutes = later[dose.id] ?? dose.minutes
-                out.append(row)
-            }
-        }
-        if settings.showWorkouts {
-            for routine in data.routines where routine.weekdays.contains(weekday) {
-                let key = routine.id.uuidString
-                let count = routine.exercises.count
-                let note = count == 1 ? "1 exercise" : "\(count) exercises"
-                out.append(DayRow(id: key, source: .workout(routine.id), title: routine.name, note: note,
-                                  icon: "dumbbell", minutes: later[key] ?? routine.minutes, doneAt: ticks[key]))
-            }
-        }
-        return out.sorted { ($0.minutes ?? 9999, $0.title) < ($1.minutes ?? 9999, $1.title) }
-    }
-
-    /// A one-off task shows on its day, and carries over until it's done.
-    private func showsOneOff(_ item: PlanItem) -> Bool {
-        if item.day == today { return true }
-        guard item.day < today else { return false }
-        let key = item.id.uuidString
-        return !data.done.contains { $0.key != today && $0.value[key] != nil }
-    }
-
-    var doses: [DayRow] {
-        let ticks = data.done[today] ?? [:]
-        var out: [DayRow] = []
-        for med in data.medicines {
-            for time in med.times {
-                let key = "\(med.id.uuidString)-\(time)"
-                out.append(DayRow(id: key, source: .medicine(med.id), title: med.name, note: med.dose,
-                                  icon: "pill", minutes: time, doneAt: ticks[key]))
-            }
-        }
-        return out.sorted { ($0.minutes ?? 0) < ($1.minutes ?? 0) }
-    }
+    var rows: [DayRow] { data.rows(on: now) }
+    var doses: [DayRow] { data.doses(on: now) }
 
     func toggle(_ row: DayRow) {
         var ticks = data.done[today] ?? [:]
@@ -139,16 +97,11 @@ final class Store: ObservableObject {
 
     // MARK: Food and water
 
-    var foodsToday: [FoodEntry] { data.foods.filter { $0.day == today } }
-    var cups: Int { data.water[today] ?? 0 }
-
-    func total(_ value: KeyPath<FoodEntry, Int>) -> Int {
-        foodsToday.reduce(0) { $0 + $1[keyPath: value] }
-    }
+    func cups(on day: String) -> Int { data.water[day] ?? 0 }
 
     /// Tapping the last filled cup empties it, any other cup fills up to there.
-    func tapCup(_ index: Int) {
-        data.water[today] = cups == index + 1 ? index : index + 1
+    func tapCup(_ index: Int, on day: String) {
+        data.water[day] = cups(on: day) == index + 1 ? index : index + 1
     }
 
     // MARK: Workouts
@@ -215,16 +168,7 @@ final class Store: ObservableObject {
         a.trimmingCharacters(in: .whitespaces).lowercased() == b.trimmingCharacters(in: .whitespaces).lowercased()
     }
 
-    /// Minutes trained on each of the last seven days, oldest first.
-    var week: [(date: Date, minutes: Int)] {
-        let start = Calendar.current.startOfDay(for: now)
-        return (0..<7).reversed().compactMap { back -> (date: Date, minutes: Int)? in
-            guard let date = Calendar.current.date(byAdding: .day, value: -back, to: start) else { return nil }
-            let key = Day.key(date)
-            let total = data.workouts.filter { Day.key($0.start) == key }.reduce(0) { $0 + $1.lengthInMinutes }
-            return (date, total)
-        }
-    }
+    var week: [(date: Date, minutes: Int)] { data.trainedWeek(to: now) }
 
     struct Record: Identifiable {
         var id: String { name }

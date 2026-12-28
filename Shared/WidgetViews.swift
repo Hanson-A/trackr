@@ -1,0 +1,442 @@
+import SwiftUI
+
+/// What the widgets show, worked out from the app's data.
+struct Glance {
+    var theme = Theme.lemon
+    var hasData = false
+    var tasks: [DayRow] = []
+    var done = 0
+    var total = 0
+    var eaten = Nutrients()
+    var calorieGoal = 2200
+    var goals = (protein: 140, carbs: 240, fat: 75)
+    var steps = 0
+    var stepGoal = 8000
+    var week: [(date: Date, minutes: Int)] = []
+    var routine: WorkoutRoutine?
+    var routineDone = false
+    var training: String?
+    var focusToday = 0
+    var focusWeek: [(date: Date, minutes: Int)] = []
+
+    init() {}
+    init(_ data: AppData, steps: Int, now: Date) {
+        hasData = true
+        let day = Day.key(now)
+        theme = Theme.of(data.settings.theme)
+        tasks = data.topTasks(on: now)
+        let mine = data.rows(on: now).filter { if case .item = $0.source { return true } else { return false } }
+        total = mine.count
+        done = mine.filter(\.isDone).count
+        eaten = data.eaten(on: day)
+        calorieGoal = data.settings.calorieGoal
+        goals = (data.settings.proteinGoal, data.settings.carbsGoal, data.settings.fatGoal)
+        self.steps = steps
+        stepGoal = data.settings.stepGoal
+        week = data.trainedWeek(to: now)
+        routine = data.routines.first { $0.weekdays.contains(Day.weekday(now)) }
+        routineDone = routine.map { data.done[day]?[$0.id.uuidString] != nil } ?? false
+        training = data.activeWorkout?.name
+        focusToday = data.focusMinutes(on: day)
+        focusWeek = Day.last(7, to: now).map { ($0, data.focusMinutes(on: Day.key($0))) }
+    }
+}
+
+/// A ring like the one on the Nutrition screen.
+struct GlanceRing: View {
+    var theme: Theme
+    var share: Double
+    var width: CGFloat = 11
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(theme.outline, lineWidth: width + 2.4)
+            Circle().strokeBorder(theme.surface, lineWidth: width).padding(1.2)
+            if share > 0 {
+                Circle().inset(by: width / 2 + 1.2).trim(from: 0, to: min(1, share))
+                    .stroke(theme.actionOutline, style: StrokeStyle(lineWidth: width + 2.4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Circle().inset(by: width / 2 + 1.2).trim(from: 0, to: min(1, share))
+                    .stroke(theme.action, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+    }
+}
+
+struct GlanceBar: View {
+    var theme: Theme
+    var share: Double
+    var color: Color
+    var body: some View {
+        GeometryReader { box in
+            ZStack(alignment: .leading) {
+                theme.surface
+                color.frame(width: box.size.width * min(1, max(0, share)))
+            }
+            .clipShape(Capsule())
+            .overlay { Capsule().strokeBorder(theme.outline, lineWidth: 1.2) }
+        }
+        .frame(height: 9)
+    }
+}
+
+struct GlanceWeek: View {
+    var theme: Theme
+    var days: [(date: Date, minutes: Int)]
+    var height: CGFloat = 60
+    var body: some View {
+        let top = max(30, days.map(\.minutes).max() ?? 0)
+        HStack(alignment: .bottom, spacing: 7) {
+            ForEach(days.indices, id: \.self) { i in
+                VStack(spacing: 4) {
+                    if days[i].minutes > 0 {
+                        RoundedRectangle(cornerRadius: 6).fill(theme.highlight)
+                            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(theme.isDark ? theme.highlight : theme.outline, lineWidth: 1.2) }
+                            .frame(height: max(12, height * CGFloat(days[i].minutes) / CGFloat(top)))
+                    } else {
+                        Capsule().fill(theme.divider).frame(height: 5)
+                    }
+                    Text(Day.letters[Day.weekday(days[i].date) - 1])
+                        .font(.system(size: 10, weight: .medium)).foregroundStyle(theme.secondary)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+private struct Heading: View {
+    var theme: Theme
+    var icon: String
+    var title: String
+    var detail: String?
+    var body: some View {
+        HStack(spacing: 6) {
+            Icon(icon, size: 17)
+            Text(title).font(.system(size: 14, weight: .semibold))
+            Spacer(minLength: 0)
+            if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(theme.secondary) }
+        }
+        .lineLimit(1)
+    }
+}
+
+struct TasksGlance: View {
+    var glance: Glance
+    var wide = false
+    var body: some View {
+        let theme = glance.theme
+        let shown = Array(glance.tasks.prefix(wide ? 8 : 3))
+        VStack(alignment: .leading, spacing: 8) {
+            Heading(theme: theme, icon: "today", title: "Tasks", detail: glance.total == 0 ? nil : "\(glance.done)/\(glance.total)")
+            if shown.isEmpty {
+                Spacer(minLength: 0)
+                Text(!glance.hasData ? "Open Trackr to fill this in" : glance.total == 0 ? "Nothing planned" : "All done")
+                    .font(.system(size: 18, weight: .bold))
+                Spacer(minLength: 0)
+            } else if wide {
+                HStack(alignment: .top, spacing: 18) {
+                    column(Array(shown.prefix(4)))
+                    if shown.count > 4 { column(Array(shown.dropFirst(4))) }
+                }
+                Spacer(minLength: 0)
+            } else {
+                column(shown)
+                Spacer(minLength: 0)
+            }
+        }
+        .foregroundStyle(theme.ink)
+    }
+
+    private func column(_ rows: [DayRow]) -> some View {
+        VStack(alignment: .leading, spacing: wide ? 7 : 9) {
+            ForEach(rows) { row in
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    PriorityDot(theme: glance.theme, level: row.priority)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(row.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                        if !wide, let time = row.minutes {
+                            Text(Day.time(time)).font(.system(size: 11)).foregroundStyle(glance.theme.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Filled for high, half for medium, a plain ring for the rest.
+struct PriorityDot: View {
+    var theme: Theme
+    var level: Int
+    var body: some View {
+        ZStack {
+            Circle().fill(level == 3 ? theme.action : theme.surface)
+            if level == 2 { Circle().fill(theme.highlight) }
+            Circle().strokeBorder(level == 3 ? theme.actionOutline : theme.outline, lineWidth: 1.4)
+        }
+        .frame(width: 11, height: 11)
+    }
+}
+
+struct StepsGlance: View {
+    var glance: Glance
+    var body: some View {
+        let theme = glance.theme
+        let share = Double(glance.steps) / Double(max(1, glance.stepGoal))
+        ZStack {
+            GlanceRing(theme: theme, share: share, width: 12)
+            VStack(spacing: 1) {
+                Icon("steps", size: 20)
+                Text(glance.steps, format: .number).font(.system(size: 23, weight: .bold)).minimumScaleFactor(0.6).lineLimit(1)
+                Text("of \(glance.stepGoal.formatted())").font(.system(size: 11)).foregroundStyle(theme.secondary)
+            }
+            .padding(.horizontal, 18)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(theme.ink)
+    }
+}
+
+struct MacrosGlance: View {
+    var glance: Glance
+    var wide = false
+    var body: some View {
+        let theme = glance.theme
+        let eaten = Int(glance.eaten.kcal.rounded())
+        let share = Double(eaten) / Double(max(1, glance.calorieGoal))
+        Group {
+            if wide {
+                HStack(spacing: 20) {
+                    ZStack {
+                        GlanceRing(theme: theme, share: share, width: 12)
+                        VStack(spacing: 0) {
+                            Text(eaten, format: .number).font(.system(size: 25, weight: .bold)).minimumScaleFactor(0.6).lineLimit(1)
+                            Text("of \(glance.calorieGoal.formatted())").font(.system(size: 11)).foregroundStyle(theme.secondary)
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    .aspectRatio(1, contentMode: .fit)
+                    VStack(spacing: 11) { macros(theme) }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(eaten, format: .number).font(.system(size: 26, weight: .bold))
+                        Text("Cals").font(.system(size: 12)).foregroundStyle(theme.secondary)
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    macros(theme)
+                }
+            }
+        }
+        .foregroundStyle(theme.ink)
+    }
+
+    @ViewBuilder private func macros(_ theme: Theme) -> some View {
+        macro("Protein", glance.eaten.protein, glance.goals.protein, theme.macros[0])
+        macro("Carbs", glance.eaten.carbs, glance.goals.carbs, theme.macros[1])
+        macro("Fat", glance.eaten.fat, glance.goals.fat, theme.macros[2])
+    }
+
+    private func macro(_ name: String, _ value: Double, _ goal: Int, _ color: Color) -> some View {
+        VStack(spacing: 3) {
+            HStack {
+                Text(name).foregroundStyle(glance.theme.secondary)
+                Spacer(minLength: 2)
+                Text(wide ? "\(Int(value.rounded())) of \(goal) g" : "\(Int(value.rounded())) g").fontWeight(.medium)
+            }
+            .font(.system(size: 12))
+            GlanceBar(theme: glance.theme, share: value / Double(max(1, goal)), color: color)
+        }
+    }
+}
+
+struct WorkoutGlance: View {
+    var glance: Glance
+    var wide = false
+    var body: some View {
+        let theme = glance.theme
+        let days = glance.week.filter { $0.minutes > 0 }.count
+        Group {
+            if wide {
+                HStack(spacing: 20) {
+                    next(theme, days)
+                    VStack(spacing: 8) {
+                        Heading(theme: theme, icon: "trend", title: "Last 7 days")
+                        Spacer(minLength: 0)
+                        GlanceWeek(theme: theme, days: glance.week)
+                    }
+                }
+            } else {
+                next(theme, days)
+            }
+        }
+        .foregroundStyle(theme.ink)
+    }
+
+    private func next(_ theme: Theme, _ days: Int) -> some View {
+        let title = glance.training ?? glance.routine?.name ?? "Rest day"
+        let line: String
+        if glance.training != nil { line = "In progress" }
+        else if glance.routineDone { line = "Done today" }
+        else if let routine = glance.routine {
+            let count = routine.exercises.count
+            line = routine.minutes.map { "Today at " + Day.time($0) } ?? (count == 1 ? "1 exercise" : "\(count) exercises")
+        } else { line = "No routine today" }
+        return VStack(alignment: .leading, spacing: 3) {
+            Heading(theme: theme, icon: "dumbbell", title: "Workout")
+            Spacer(minLength: 0)
+            Text(title).font(.system(size: 21, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
+            Text(line).font(.system(size: 13)).foregroundStyle(theme.secondary)
+            Spacer(minLength: 0)
+            HStack(spacing: 5) {
+                ForEach(glance.week.indices, id: \.self) { i in
+                    Circle().fill(glance.week[i].minutes > 0 ? theme.action : theme.surface)
+                        .overlay { Circle().strokeBorder(glance.week[i].minutes > 0 ? theme.actionOutline : theme.outline, lineWidth: 1.2) }
+                        .frame(width: 11, height: 11)
+                }
+            }
+            Text(days == 1 ? "1 day in the last 7" : "\(days) days in the last 7")
+                .font(.system(size: 11)).foregroundStyle(theme.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct FocusGlance: View {
+    var glance: Glance
+    var body: some View {
+        let theme = glance.theme
+        VStack(alignment: .leading, spacing: 3) {
+            Heading(theme: theme, icon: "timer", title: "Focus")
+            Spacer(minLength: 0)
+            Text(glance.focusToday.asHours).font(.system(size: 25, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text("today").font(.system(size: 13)).foregroundStyle(theme.secondary)
+            Spacer(minLength: 4)
+            GlanceWeek(theme: theme, days: glance.focusWeek, height: 30)
+        }
+        .foregroundStyle(theme.ink)
+    }
+}
+
+extension Int {
+    /// Minutes as "1 h 25 min".
+    var asHours: String {
+        if self < 60 { return "\(self) min" }
+        return self % 60 == 0 ? "\(self / 60) h" : "\(self / 60) h \(self % 60) min"
+    }
+}
+
+// MARK: Lock Screen
+
+/// The card on the Lock Screen while a focus session runs.
+struct FocusLockView: View {
+    var state: FocusAttributes.ContentState
+    var stale = false
+    var body: some View {
+        let theme = Theme.of(state.theme)
+        Group {
+            if let now = state.shown(stale: stale) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(now.block.label).font(.system(size: 20, weight: .bold))
+                            Text(now.pausedLeft != nil ? "Paused, \(now.leftText.lowercased())" : now.leftText)
+                                .font(.system(size: 15)).foregroundStyle(theme.secondary)
+                            if !now.title.isEmpty {
+                                Text(now.title).font(.system(size: 13)).foregroundStyle(theme.secondary).lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        FocusClock(state: now)
+                            .font(.system(size: 44, weight: .bold)).monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 170, alignment: .trailing)
+                    }
+                    HStack(spacing: 12) {
+                        FocusStrip(state: now, theme: theme)
+                        Button(intent: FocusToggleIntent()) {
+                            Icon(now.pausedLeft == nil ? "pause" : "play", size: 18)
+                                .foregroundStyle(theme.onAction)
+                                .frame(width: 40, height: 40)
+                                .background(theme.action, in: Circle())
+                                .overlay { Circle().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(now.pausedLeft == nil ? "Pause" : "Resume")
+                    }
+                }
+            } else {
+                HStack(spacing: 12) {
+                    Icon("check", size: 26)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Session done").font(.system(size: 20, weight: .bold))
+                        if !state.title.isEmpty { Text(state.title).font(.system(size: 15)).foregroundStyle(theme.secondary) }
+                    }
+                    Spacer()
+                }
+            }
+        }
+        .padding(18)
+        .foregroundStyle(theme.ink)
+    }
+}
+
+/// Counts down by itself, without the app doing anything.
+struct FocusClock: View {
+    var state: FocusAttributes.ContentState
+    var body: some View {
+        if let left = state.pausedLeft {
+            Text(String(format: "%d:%02d", Int(left) / 60, Int(left) % 60))
+        } else {
+            Text(timerInterval: state.start...state.end, countsDown: true, showsHours: false)
+        }
+    }
+}
+
+/// One piece per block. Long ones are wider, and the current one fills up.
+struct FocusStrip: View {
+    var state: FocusAttributes.ContentState
+    var theme: Theme
+    var body: some View {
+        GeometryReader { box in
+            let gaps = CGFloat(state.blocks.count - 1) * 4
+            let weights = state.blocks.map { CGFloat(max(300, $0.seconds)) }
+            let unit = max(0, box.size.width - gaps) / max(1, weights.reduce(0, +))
+            HStack(spacing: 4) {
+                ForEach(state.blocks.indices, id: \.self) { i in
+                    piece(i).frame(width: weights[i] * unit)
+                }
+            }
+        }
+        .frame(height: 12)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func piece(_ i: Int) -> some View {
+        let color = state.blocks[i].kind == .focus ? theme.action : theme.highlight
+        ZStack {
+            Capsule().fill(i < state.index ? color : theme.surface)
+            if i == state.index {
+                if let left = state.pausedLeft {
+                    ProgressView(value: 1 - left / Double(max(1, state.block.seconds))).progressViewStyle(BarFill(color: color))
+                } else {
+                    ProgressView(timerInterval: state.start...state.end, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                        .progressViewStyle(.linear).tint(color).scaleEffect(y: 3).clipShape(Capsule())
+                }
+            }
+            Capsule().strokeBorder(i < state.index ? (theme.isDark ? color : theme.outline) : theme.outline, lineWidth: 1.3)
+        }
+    }
+}
+
+private struct BarFill: ProgressViewStyle {
+    var color: Color
+    func makeBody(configuration: Configuration) -> some View {
+        GeometryReader { box in
+            Capsule().fill(color).frame(width: box.size.width * (configuration.fractionCompleted ?? 0))
+        }
+    }
+}

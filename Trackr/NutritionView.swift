@@ -2,24 +2,162 @@ import SwiftUI
 
 struct NutritionView: View {
     @EnvironmentObject private var store: Store
+    @EnvironmentObject private var steps: StepCounter
     @Environment(\.theme) private var theme
     @State private var food: FoodEntry? = nil
     @State private var shown: DayRow? = nil
     @State private var filled = 0.0
     @State private var cupsBefore = 0
     @State private var goalHits = 0
+    @State private var picking: Meal? = nil
+    @State private var saving: SavedMeal? = nil
+    @State private var stats = false
+    @State private var goals = false
+    @State private var weighing = false
+    @State private var choosingDay = false
+    @State private var showLeft = false
+    @State private var burned = 0
+
+    private var day: String { store.foodDay ?? store.today }
+    private var isToday: Bool { day == store.today }
 
     var body: some View {
         Page {
-            PageTitle(title: "Nutrition")
+            title
             if store.settings.showNutrition {
                 ring
                 macros
             }
-            if store.settings.showMedicine { medicine }
+            if store.settings.showMedicine && isToday { medicine }
             if store.settings.showWater { water }
+            if store.settings.showNutrition {
+                diary
+                tools
+            }
         }
-        .sheet(item: $food) { entry in FoodSheet(entry: entry).styled(store) }
+        .sheet(item: $food) { entry in
+            Group {
+                if let item = entry.food { PortionSheet(food: item, meal: entry.slot, day: entry.day, old: entry) } else { FoodSheet(entry: entry) }
+            }
+            .styled(store)
+        }
+        .sheet(item: $picking) { meal in FoodPicker(day: day, meal: meal).styled(store) }
+        .sheet(item: $saving) { meal in MealEditor(meal: meal).styled(store) }
+        .sheet(isPresented: $stats) { FoodStats().styled(store) }
+        .sheet(isPresented: $goals) { GoalSheet().styled(store) }
+        .sheet(isPresented: $weighing) { WeightSheet().styled(store).presentationDetents([.medium]) }
+        .sheet(isPresented: $choosingDay) {
+            DatePicker("Day", selection: dayDate, in: ...store.now, displayedComponents: .date)
+                .datePickerStyle(.graphical).padding(20)
+                .styled(store).presentationDetents([.height(420)]).presentationBackground(theme.background)
+        }
+        .task(id: "\(day)-\(steps.steps / 100)-\(store.settings.addBurned)-\(store.data.workouts.count)") {
+            burned = store.burned(on: day, steps: isToday ? steps.steps : store.data.steps[day] ?? 0)
+        }
+        .onDisappear { store.foodDay = nil }
+    }
+
+    // MARK: Day
+
+    private var dayDate: Binding<Date> {
+        Binding(get: { Day.date(fromKey: day) ?? store.now }, set: { go(to: Day.key($0)); choosingDay = false })
+    }
+
+    private func go(to key: String) {
+        withAnimation(.spring(duration: 0.4, bounce: 0.15)) { store.foodDay = key >= store.today ? nil : key }
+    }
+
+    private var title: some View {
+        HStack {
+            arrow("left", "Day before") { go(to: Day.add(-1, to: day)) }
+            Button { choosingDay = true } label: {
+                PageTitle(title: "Nutrition", subtitle: isToday ? "Today" : day == Day.add(-1, to: store.today) ? "Yesterday"
+                          : dayDate.wrappedValue.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityHint("Choose a day")
+            arrow("right", "Day after") { go(to: Day.add(1, to: day)) }.opacity(isToday ? 0 : 1).disabled(isToday)
+        }
+    }
+
+    private func arrow(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Icon(icon, size: 20).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(Press()).accessibilityLabel(label)
+    }
+
+    // MARK: Diary
+
+    private var diary: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            ForEach(Meal.allCases) { meal in section(meal) }
+        }
+    }
+
+    private func section(_ meal: Meal) -> some View {
+        let entries = store.foods(on: day).filter { $0.slot == meal }
+        let before = store.foods(on: Day.add(-1, to: day)).filter { $0.slot == meal }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                Text(meal.label).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if !entries.isEmpty {
+                    Text("\(entries.reduce(0) { $0 + $1.calories }) Cals").font(.subheadline).foregroundStyle(theme.secondary)
+                }
+                if !entries.isEmpty || !before.isEmpty {
+                    Menu {
+                        if !before.isEmpty { Button("Copy from the day before") { withAnimation { store.copy(before, to: day, meal: meal) } } }
+                        if !entries.isEmpty {
+                            if !isToday { Button("Copy to today") { store.copy(entries, to: store.today, meal: meal) } }
+                            Button("Save as a meal") { saving = SavedMeal(name: "", items: entries) }
+                        }
+                    } label: { Icon("more", size: 20).frame(width: 40, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("Options for \(meal.label)")
+                }
+                Button { picking = meal } label: { Icon("plus", size: 22).frame(width: 40, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(Press()).padding(.trailing, -8).accessibilityLabel("Add to \(meal.label)")
+            }
+            ForEach(entries) { entry in
+                Button { food = entry } label: {
+                    HStack(spacing: 14) {
+                        Icon(entry.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(entry.name).font(.headline).lineLimit(1)
+                            if let amount = entry.amountText { Text(amount).font(.footnote).foregroundStyle(theme.secondary).lineLimit(1) }
+                        }
+                        Spacer(minLength: 8)
+                        Text("\(entry.calories)").font(.headline)
+                    }
+                    .frame(minHeight: 58).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    if !isToday { Button("Copy to today") { store.copy([entry], to: store.today) } }
+                    if let item = entry.food { Button(store.isSaved(item) ? "Remove from saved" : "Save this food") { store.toggleSaved(item) } }
+                    Button("Delete", role: .destructive) { withAnimation { store.data.foods.removeAll { $0.id == entry.id } } }
+                }
+                if entry.id != entries.last?.id { Line() }
+            }
+            if entries.isEmpty { Line().padding(.top, 4) }
+        }
+    }
+
+    private var tools: some View {
+        HStack(spacing: 10) {
+            tool("stats", "Progress") { stats = true }
+            tool("scale", "Weight") { weighing = true }
+            tool("calculator", "Goals") { goals = true }
+        }
+    }
+
+    private func tool(_ icon: String, _ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 8) { Icon(icon, size: 26); Text(title).font(.footnote.weight(.medium)) }
+                .frame(maxWidth: .infinity, minHeight: 78)
+                .background(theme.isDark ? theme.card : theme.surface, in: RoundedRectangle(cornerRadius: 20))
+                .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.isDark ? theme.card : theme.outline, lineWidth: outlineWidth) }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Press(scale: 0.95))
     }
 
     // MARK: Calories
@@ -31,10 +169,11 @@ struct NutritionView: View {
     ]
 
     private var ring: some View {
-        let eaten = store.total(\.calories)
-        let goal = max(1, store.settings.calorieGoal)
+        let eaten = Int(store.data.eaten(on: day).kcal.rounded())
+        let goal = max(1, store.settings.calorieGoal + burned)
+        let shown = showLeft ? abs(goal - eaten) : eaten
         let share = min(1, Double(eaten) / Double(goal))
-        let recent = Array(store.foodsToday.suffix(Self.spots.count))
+        let recent = Array(store.foods(on: day).suffix(Self.spots.count))
         let size: CGFloat = 206
 
         return ZStack {
@@ -49,12 +188,18 @@ struct NutritionView: View {
                     .rotationEffect(.degrees(-90))
             }
             VStack(spacing: 0) {
-                Text(eaten, format: .number).font(.system(size: 34, weight: .bold))
-                    .contentTransition(.numericText(value: Double(eaten)))
-                    .animation(.snappy, value: eaten)
-                Text("of \(goal.formatted()) Cals").font(.subheadline).foregroundStyle(theme.secondary)
+                Text(shown, format: .number).font(.system(size: 34, weight: .bold))
+                    .contentTransition(.numericText(value: Double(shown)))
+                    .animation(.snappy, value: shown)
+                Text(showLeft ? (eaten > goal ? "Cals over" : "Cals left") : "of \(goal.formatted()) Cals")
+                    .font(.subheadline).foregroundStyle(theme.secondary)
+                if burned > 0 { Text("+\(burned) moved").font(.caption).foregroundStyle(theme.secondary) }
             }
+            .frame(width: 150, height: 110)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation(.snappy) { showLeft.toggle() } }
             .accessibilityElement(children: .combine)
+            .accessibilityHint("Switches between eaten and left")
             ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
                 let spot = Self.spots[index]
                 Button { food = entry } label: {
@@ -75,10 +220,11 @@ struct NutritionView: View {
     }
 
     private var macros: some View {
-        HStack(spacing: 20) {
-            macro("Protein", store.total(\.protein), store.settings.proteinGoal, theme.macros[0])
-            macro("Carbs", store.total(\.carbs), store.settings.carbsGoal, theme.macros[1])
-            macro("Fat", store.total(\.fat), store.settings.fatGoal, theme.macros[2])
+        let eaten = store.data.eaten(on: day)
+        return HStack(spacing: 20) {
+            macro("Protein", Int(eaten.protein.rounded()), store.settings.proteinGoal, theme.macros[0])
+            macro("Carbs", Int(eaten.carbs.rounded()), store.settings.carbsGoal, theme.macros[1])
+            macro("Fat", Int(eaten.fat.rounded()), store.settings.fatGoal, theme.macros[2])
         }
     }
 
@@ -150,24 +296,24 @@ struct NutritionView: View {
             ForEach(0..<count, id: \.self) { i in
                 Button { tapCup(i, of: count) } label: {
                     // Several at once fill one after the other.
-                    Drop(full: i < store.cups, delay: Double(max(0, i - cupsBefore)) * 0.07, wave: goalHits, place: i)
+                    Drop(full: i < store.cups(on: day), delay: Double(max(0, i - cupsBefore)) * 0.07, wave: goalHits, place: i)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(Press(scale: 0.8))
-                .accessibilityLabel("Cup \(i + 1), \(i < store.cups ? "full" : "empty")")
+                .accessibilityLabel("Cup \(i + 1), \(i < store.cups(on: day) ? "full" : "empty")")
             }
         }
     }
 
     private func tapCup(_ i: Int, of count: Int) {
-        cupsBefore = store.cups
-        store.tapCup(i)
-        guard store.cups > cupsBefore else {
+        cupsBefore = store.cups(on: day)
+        store.tapCup(i, on: day)
+        guard store.cups(on: day) > cupsBefore else {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             return
         }
-        if store.cups >= count {
+        if store.cups(on: day) >= count {
             goalHits += 1
             UINotificationFeedbackGenerator().notificationOccurred(.success)
         } else {

@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import CoreMotion
 import UserNotifications
+import WidgetKit
 
 /// Reads today's steps from the phone's motion chip. No account needed.
 @MainActor
@@ -10,6 +11,7 @@ final class StepCounter: ObservableObject {
     @Published var blocked = false
     private let pedometer = CMPedometer()
     private var day = ""
+    fileprivate var shared = 0
 
     func start(for date: Date) {
         guard !Demo.on else { steps = 6480; return }
@@ -22,7 +24,31 @@ final class StepCounter: ObservableObject {
         pedometer.stopUpdates()
         pedometer.startUpdates(from: Calendar.current.startOfDay(for: date)) { [weak self] result, _ in
             guard let count = result?.numberOfSteps.intValue else { return }
-            Task { @MainActor in self?.steps = count }
+            Task { @MainActor in self?.steps = count; self?.share(key, count) }
+        }
+    }
+}
+
+extension StepCounter {
+    /// Lets the widget know, without redrawing it for every step.
+    func share(_ day: String, _ count: Int) {
+        guard abs(count - shared) >= 100 || count < shared else { return }
+        shared = count
+        SharedFiles.write(SharedFiles.Steps(day: day, count: count))
+        WidgetCenter.shared.reloadTimelines(ofKind: "steps")
+    }
+
+    /// Steps for a day in the last week, from the phone's own history.
+    static func count(on date: Date) async -> Int? {
+        guard !Demo.on, CMPedometer.isStepCountingAvailable(), CMPedometer.authorizationStatus() == .authorized else { return nil }
+        let start = Calendar.current.startOfDay(for: date)
+        guard let end = Calendar.current.date(byAdding: .day, value: 1, to: start) else { return nil }
+        let pedometer = CMPedometer()
+        return await withCheckedContinuation { done in
+            pedometer.queryPedometerData(from: start, to: end) { result, _ in
+                _ = pedometer
+                done.resume(returning: result?.numberOfSteps.intValue)
+            }
         }
     }
 }
@@ -35,7 +61,7 @@ enum Reminders {
 
     static func refresh(_ data: AppData) async {
         let center = UNUserNotificationCenter.current()
-        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0 != "rest" }
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0 != "rest" && !$0.hasPrefix("focus-") }
         center.removePendingNotificationRequests(withIdentifiers: old)
 
         var requests: [UNNotificationRequest] = []
@@ -46,6 +72,11 @@ enum Reminders {
                     requests.append(make("med-\(med.id)-\(time)", "Time for your medicine",
                                          "Open the app to tick it off.", clock(time), true))
                 }
+            }
+        }
+        if data.settings.showNutrition {
+            for time in data.settings.foodReminders {
+                requests.append(make("food-\(time)", "Log your food", "Add what you've had so far today.", clock(time), true))
             }
         }
         for item in data.items where item.remind {

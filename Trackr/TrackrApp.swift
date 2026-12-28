@@ -1,10 +1,16 @@
 import Combine
 import SwiftUI
+import WidgetKit
 
 @main
 struct TrackrApp: App {
-    @StateObject private var store = Store()
+    @StateObject private var store = Store.shared
     @StateObject private var steps = StepCounter()
+
+    init() {
+        // The Lock Screen buttons can start the app without opening it.
+        FocusRemote.run = { await Store.shared.run($0) }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -16,13 +22,14 @@ struct TrackrApp: App {
 }
 
 enum AppTab: String, CaseIterable, Identifiable {
-    case today, nutrition, workouts, you
+    case today, nutrition, focus, workouts, you
     var id: String { rawValue }
     var label: String { rawValue.capitalized }
     var icon: String {
         switch self {
         case .today: return "today"
         case .nutrition: return "apple"
+        case .focus: return "timer"
         case .workouts: return "dumbbell"
         case .you: return "you"
         }
@@ -45,7 +52,7 @@ struct RootView: View {
         switch tab {
         case .nutrition: return store.settings.showNutrition ? .food : store.settings.showMedicine ? .medicine : .task
         case .workouts: return store.settings.showWorkouts ? .workout : .task
-        case .today, .you: return .task
+        case .today, .focus, .you: return .task
         }
     }
 
@@ -54,6 +61,7 @@ struct RootView: View {
             switch $0 {
             case .nutrition: return store.settings.showNutrition || store.settings.showMedicine || store.settings.showWater
             case .workouts: return store.settings.showWorkouts || store.settings.showSteps
+            case .focus: return store.settings.showFocus
             default: return true
             }
         }
@@ -62,7 +70,7 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             theme.background.ignoresSafeArea()
-            screen
+            Group { if Demo.sheet == "widgets" { WidgetGallery() } else { screen } }
                 .id(tab)
                 .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .identity))
                 .animation(.easeOut(duration: 0.25), value: tab)
@@ -80,9 +88,15 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { _, new in
             guard new == .active else { return }
             store.now = Date()
+            store.armFocus()
             if store.settings.showSteps { steps.start(for: store.now) }
         }
-        .onChange(of: store.today) { _, _ in
+        .onOpenURL { url in
+            if let to = AppTab(rawValue: url.host() ?? ""), tabs.contains(to) { adding = false; tab = to }
+        }
+        .onChange(of: store.settings.theme) { _, _ in store.armFocus() }
+        .onChange(of: store.today) { old, _ in
+            Task { await keepSteps(old) }
             if store.settings.showSteps { steps.start(for: store.now) }
         }
         .onChange(of: store.settings.showSteps) { _, on in
@@ -92,14 +106,26 @@ struct RootView: View {
             // Waits a moment so typing doesn't reschedule on every letter.
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
+            SharedFiles.write(store.data)
+            WidgetCenter.shared.reloadAllTimelines()
             await Reminders.refresh(store.data)
         }
+        .task {
+            // Yesterday's total, for the days the app was closed at midnight.
+            for back in 1...6 where store.settings.showSteps { await keepSteps(Day.add(-back, to: store.today)) }
+        }
+    }
+
+    private func keepSteps(_ day: String) async {
+        guard store.data.steps[day] == nil, let date = Day.date(fromKey: day), let count = await StepCounter.count(on: date) else { return }
+        store.data.steps[day] = count
     }
 
     @ViewBuilder private var screen: some View {
         switch tab {
-        case .today: TodayView(training: $training)
+        case .today: TodayView(training: $training) { tab = .focus }
         case .nutrition: NutritionView()
+        case .focus: FocusView()
         case .workouts: WorkoutsView(training: $training)
         case .you: YouView()
         }

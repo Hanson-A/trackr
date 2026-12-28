@@ -126,7 +126,7 @@ struct AddSheet: View {
         switch kind {
         case .task: ItemSheet(item: PlanItem(day: store.today))
         case .routine: ItemSheet(item: PlanItem(isRoutine: true, weekdays: Set(1...7)))
-        case .food: FoodSheet(entry: FoodEntry(day: store.today))
+        case .food: FoodPicker(day: store.foodDay ?? store.today, meal: .now())
         case .medicine: MedicineSheet(medicine: Medicine())
         case .workout: RoutineSheet(routine: WorkoutRoutine())
         }
@@ -156,6 +156,7 @@ struct ItemSheet: View {
     @State var item: PlanItem
 
     private var exists: Bool { store.data.items.contains { $0.id == item.id } }
+    private var priorities: [(Priority?, String)] { [(nil, "None"), (.low, "Low"), (.medium, "Medium"), (.high, "High")] }
     private var kind: String { item.isRoutine ? "routine" : "task" }
     private var day: Binding<Date> {
         Binding(get: { Day.date(fromKey: item.day) ?? Date() }, set: { item.day = Day.key($0) })
@@ -167,6 +168,10 @@ struct ItemSheet: View {
                    save: save, delete: exists ? { store.data.items.removeAll { $0.id == item.id } } : nil) {
             Field(title: "Name", prompt: item.isRoutine ? "Water the plants" : "Finish the lab report", text: $item.title)
             Field(title: "Note (optional)", prompt: "Bring the textbook", text: $item.note)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Priority").font(.headline)
+                Choices(options: priorities, value: $item.priority)
+            }
             if item.isRoutine {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Repeat on").font(.headline)
@@ -253,17 +258,14 @@ struct FoodSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
     @State var entry: FoodEntry
+    var onSave: ((FoodEntry) -> Void)?
+    @State private var extras = Nutrients()
+    @State private var keep = false
 
     private var exists: Bool { store.data.foods.contains { $0.id == entry.id } }
 
-    /// The last few different foods, for logging the same thing again.
-    private var recent: [FoodEntry] {
-        var seen = Set<String>()
-        return store.data.foods.reversed().filter { seen.insert($0.name.lowercased()).inserted }.prefix(5).map { $0 }
-    }
-
     var body: some View {
-        SheetFrame(title: exists ? "Edit food" : "Log food", saveLabel: exists ? "Save" : "Add food",
+        SheetFrame(title: exists ? "Edit food" : "Quick add", saveLabel: exists ? "Save" : "Add food",
                    canSave: !trimmed(entry.name).isEmpty,
                    save: save, delete: exists ? { store.data.foods.removeAll { $0.id == entry.id } } : nil) {
             HStack(spacing: 4) {
@@ -279,31 +281,22 @@ struct FoodSheet: View {
                 Line()
                 NumberRow(title: "Fat", unit: "g", value: $entry.fat)
             }
-            if !exists && !recent.isEmpty { again }
+            MealChoices(meal: Binding(get: { entry.slot }, set: { entry.meal = $0 }))
+            DisclosureGroup {
+                VStack(spacing: 0) {
+                    more("Fibre", "g", \.fiber); Line()
+                    more("Sugar", "g", \.sugar); Line()
+                    more("Saturated fat", "g", \.satFat); Line()
+                    more("Sodium", "mg", \.sodium)
+                }
+            } label: { Text("More from the label").font(.headline).foregroundStyle(theme.ink) }
+            if !exists { Toggle("Keep in my saved foods", isOn: $keep).font(.headline) }
         }
+        .onAppear { extras = entry.nutrients }
     }
 
-    private var again: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Recent").font(.headline)
-            ForEach(recent) { old in
-                Button {
-                    var copy = old
-                    copy.id = entry.id
-                    copy.day = entry.day
-                    entry = copy
-                } label: {
-                    HStack {
-                        Text(old.name)
-                        Spacer()
-                        Text("\(old.calories) Cals").foregroundStyle(theme.secondary)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
+    private func more(_ title: String, _ unit: String, _ path: WritableKeyPath<Nutrients, Double?>) -> some View {
+        NumberRow(title: title, unit: unit, value: Binding(get: { Int(extras[keyPath: path] ?? 0) }, set: { extras[keyPath: path] = $0 > 0 ? Double($0) : nil }))
     }
 
     private func choice(_ kind: FoodKind) -> some View {
@@ -329,11 +322,18 @@ struct FoodSheet: View {
 
     private func save() {
         entry.name = trimmed(entry.name)
-        if let i = store.data.foods.firstIndex(where: { $0.id == entry.id }) {
-            store.data.foods[i] = entry
-        } else {
-            store.data.foods.append(entry)
+        entry.set(Nutrients(kcal: Double(entry.calories), protein: Double(entry.protein), carbs: Double(entry.carbs), fat: Double(entry.fat),
+                            fiber: extras.fiber, sugar: extras.sugar, satFat: extras.satFat, sodium: extras.sodium))
+        if !exists {
+            // Kept as a food, so it can be logged again by the serving.
+            let item = FoodItem(id: "mine-" + entry.id.uuidString, name: entry.name, kind: entry.kind, per100: entry.nutrients,
+                                portions: [Portion(label: "1 serving", grams: 100)], source: .mine)
+            entry.food = item
+            entry.portion = item.usual
+            entry.amount = 1
+            if keep { store.toggleSaved(item) }
         }
+        if let onSave { onSave(entry) } else { store.log(entry) }
     }
 }
 

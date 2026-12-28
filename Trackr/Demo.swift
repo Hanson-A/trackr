@@ -17,7 +17,9 @@ enum Demo {
         d.items = [
             PlanItem(title: "Make the bed", isRoutine: true, weekdays: everyDay, minutes: 1),
             PlanItem(title: "Reply to emails", minutes: 2),
-            PlanItem(title: "Study session", note: "Chapter 4 notes, 45 min", minutes: 1430),
+            PlanItem(title: "Finish the lab report", minutes: 1436, priority: .high),
+            PlanItem(title: "Book the dentist", priority: .medium),
+            PlanItem(title: "Study session", note: "Chapter 4 notes, 45 min", minutes: 1430, priority: .high),
             PlanItem(title: "Laundry", isRoutine: true, weekdays: everyDay, minutes: 1433),
             PlanItem(title: "Read 20 pages", isRoutine: true, weekdays: everyDay, minutes: 1439)
         ]
@@ -26,11 +28,21 @@ enum Demo {
         d.done[today] = [d.items[0].id.uuidString: Date(), d.items[1].id.uuidString: Date(),
                          "\(med.id.uuidString)-485": Date()]
         d.foods = [
-            FoodEntry(name: "Tea", kind: .drink, calories: 30, carbs: 7),
-            FoodEntry(name: "Burger and drink", kind: .meal, calories: 760, protein: 48, carbs: 80, fat: 27),
-            FoodEntry(name: "Yogurt", kind: .snack, calories: 385, protein: 40, carbs: 30, fat: 12),
-            FoodEntry(name: "Apple", kind: .fruit, calories: 95, carbs: 25)
+            FoodEntry(name: "Tea", kind: .drink, calories: 30, carbs: 7, meal: .breakfast),
+            FoodEntry(name: "Burger and drink", kind: .meal, calories: 760, protein: 48, carbs: 80, fat: 27, meal: .lunch),
+            FoodEntry(name: "Yogurt", kind: .snack, calories: 385, protein: 40, carbs: 30, fat: 12, meal: .breakfast),
+            FoodEntry(name: "Apple", kind: .fruit, calories: 95, carbs: 25, meal: .snacks)
         ]
+        for back in 1...13 {
+            let day = Day.add(-back, to: today)
+            let kcal = 1850 + (back * 137) % 520
+            d.foods.insert(FoodEntry(day: day, name: "Chicken and rice", calories: kcal, protein: 110 + back * 3, carbs: 210 + back, fat: 60, meal: .dinner), at: 0)
+            if back % 3 == 0 { d.weights.insert(WeightEntry(day: day, kg: 74 + Double(back) * 0.12), at: 0) }
+        }
+        for (back, minutes) in [(0, 50), (1, 75), (3, 100), (4, 25), (6, 125)] {
+            d.focusLog.append(FocusLog(day: Day.add(-back, to: today), end: Date(), minutes: minutes, title: "Study session"))
+        }
+        d.settings.focus.rounds = 4
         d.water[today] = 5
         let push = WorkoutRoutine(name: "Full Body", exercises: ["Chest Press (Machine)", "Seated Shoulder Press (Machine)",
                                   "Preacher Curl (Machine)", "Leg Press (Machine)"].map { Exercise(name: $0, sets: 2, rest: 0) },

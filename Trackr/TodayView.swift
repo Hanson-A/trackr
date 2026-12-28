@@ -4,6 +4,7 @@ struct TodayView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
     @Binding var training: Bool
+    var openFocus: () -> Void = {}
     @State private var editing: DayRow? = nil
 
     var body: some View {
@@ -99,9 +100,13 @@ struct TodayView: View {
                     }
                     .buttonStyle(FlatButton())
                 }
+                if case .item = row.source, store.settings.showFocus {
+                    Button { store.focusOn = row; openFocus() } label: { Icon("timer", size: 22) }
+                        .buttonStyle(FlatButton(quiet: true)).frame(width: 60).accessibilityLabel("Focus on this")
+                }
                 Button("Later") { withAnimation(.spring(duration: 0.45, bounce: 0.25)) { store.later(row) } }
                     .buttonStyle(FlatButton(quiet: true))
-                    .frame(width: 110)
+                    .frame(width: 92)
                     .accessibilityHint("Moves it an hour later")
             }
         }
@@ -129,6 +134,11 @@ struct TodayView: View {
                         }
                     }
                     Spacer(minLength: 0)
+                    if row.priority > 0 && !row.isDone {
+                        Icon("flag", size: 18).foregroundStyle(row.priority == 3 ? theme.accentText : theme.secondary)
+                            .opacity(row.priority == 1 ? 0.6 : 1)
+                            .accessibilityElement().accessibilityLabel(Priority(rawValue: row.priority).map { "\($0.label) priority" } ?? "")
+                    }
                 }
                 .contentShape(Rectangle())
             }
