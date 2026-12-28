@@ -207,6 +207,8 @@ final class Taps: XCTestCase {
         open("-tab", "nutrition")
         app.buttons["Add"].firstMatch.tap()
         app.buttons["Scan"].tap()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 6) { shot("barcode-asks"); ask.buttons["Allow"].firstMatch.tap() }
         sleep(1)
         shot("barcode")
         app.textFields["Or type the number"].tap()
