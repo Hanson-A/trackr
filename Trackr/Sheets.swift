@@ -76,7 +76,7 @@ struct AddSheet: View {
     }
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
-    @State private var kind = Kind.task
+    @State var kind = Kind.task
 
     private var kinds: [Kind] {
         Kind.allCases.filter {

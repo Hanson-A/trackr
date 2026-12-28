@@ -1,6 +1,8 @@
+import PhotosUI
 import SwiftUI
 
-/// One exercise from the built-in library (public-domain data from free-exercise-db).
+/// One exercise from the built-in library. The list is free-exercise-db (public domain) plus some added by
+/// hand, and the drawings are adapted from Everkinetic (CC BY-SA 4.0).
 struct LibraryExercise: Identifiable, Decodable, Hashable {
     var id: String
     var name: String
@@ -12,8 +14,12 @@ struct LibraryExercise: Identifiable, Decodable, Hashable {
     var how: [String]
     var top: Bool?
     var aka: String?
+    /// True when the pictures are drawings instead of photos.
+    var art: Bool?
+    /// Other things people call it.
+    var tags: String?
 
-    var words: String { [name, aka ?? "", muscle, gear].joined(separator: " ").lowercased() }
+    var words: String { Library.plain([name, aka ?? "", tags ?? "", muscle, gear].joined(separator: " ")) }
     func picture(_ index: Int) -> URL? {
         guard index < pics else { return nil }
         return Library.folder?.appending(path: "\(id)-\(index).jpg")
@@ -38,29 +44,67 @@ enum Library {
         for exercise in all { out[key(exercise.name)] = exercise }
         return out
     }()
+    /// "Chest-Supported" and "chest supported" should find the same thing.
+    static func plain(_ text: String) -> String { text.lowercased().replacingOccurrences(of: "-", with: " ") }
     static func key(_ name: String) -> String { name.trimmingCharacters(in: .whitespaces).lowercased() }
     static func find(_ name: String) -> LibraryExercise? { index[key(name)] }
 }
 
-private let thumbnails = NSCache<NSString, UIImage>()
+@MainActor private let thumbnails = NSCache<NSString, UIImage>()
 
-/// The round picture next to an exercise. Your own exercises get a dumbbell.
+/// Pictures you picked yourself. They replace the built-in one for that exercise.
+@MainActor
+final class OwnPictures: ObservableObject {
+    static let shared = OwnPictures()
+    @Published private(set) var version = 0
+    private let folder = URL.documentsDirectory.appending(path: "pictures")
+
+    private func file(_ name: String) -> URL {
+        let safe = Library.key(name).map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
+        return folder.appending(path: safe + ".jpg")
+    }
+    func image(_ name: String) -> UIImage? { UIImage(contentsOfFile: file(name).path(percentEncoded: false)) }
+    func set(_ image: UIImage?, for name: String) {
+        if let image {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let scale = min(1, 1000 / max(image.size.width, image.size.height, 1))
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            format.opaque = true
+            let small = UIGraphicsImageRenderer(size: size, format: format).image { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
+            try? small.jpegData(compressionQuality: 0.88)?.write(to: file(name), options: .atomic)
+        } else {
+            try? FileManager.default.removeItem(at: file(name))
+        }
+        thumbnails.removeObject(forKey: Library.key(name) as NSString)
+        version += 1
+    }
+}
+
+/// The round picture next to an exercise: yours, the drawing, or the muscle it works.
 struct ExerciseThumb: View {
     @Environment(\.theme) private var theme
     var name: String
     var size: CGFloat = 46
+    @ObservedObject private var own = OwnPictures.shared
     @State private var image: UIImage?
 
     var body: some View {
         ZStack {
-            Circle().fill(theme.highlight)
+            Circle().fill(.white)
             if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-                    .frame(width: size, height: size)
-                    .grayscale(1)
-                    .brightness(0.14)
-                    .contrast(1.15)
+                Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size)
+            } else if let exercise = Library.find(name) {
+                // No drawing of this one, so show where it works instead.
+                BodyFigure(main: [exercise.muscle], also: Set(exercise.also), back: BodyFigure.isBack(exercise.muscle), drawing: true)
+                    .padding(.vertical, size * 0.09)
             } else {
+                Circle().fill(theme.highlight)
                 Icon("dumbbell", size: size * 0.5).foregroundStyle(theme.onHighlight)
             }
         }
@@ -68,15 +112,21 @@ struct ExerciseThumb: View {
         .clipShape(Circle())
         .overlay { Circle().strokeBorder(theme.outline, lineWidth: outlineWidth) }
         .accessibilityHidden(true)
-        .task(id: name) { await load() }
+        .task(id: "\(name) \(own.version)") { await load() }
     }
 
     private func load() async {
-        guard let url = Library.find(name)?.picture(0) else { image = nil; return }
-        let key = url.lastPathComponent as NSString
+        let key = Library.key(name) as NSString
         if let ready = thumbnails.object(forKey: key) { image = ready; return }
-        let made = await Task.detached(priority: .userInitiated) {
-            UIImage(contentsOfFile: url.path(percentEncoded: false))?.preparingThumbnail(of: CGSize(width: 210, height: 140))
+        let mine = own.image(name)
+        let exercise = Library.find(name)
+        guard mine != nil || exercise?.art == true else { image = nil; return }
+        // The second drawing is the working position.
+        let url = exercise?.picture(max(0, (exercise?.pics ?? 1) - 1))
+        let made = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let full = mine ?? url.flatMap({ UIImage(contentsOfFile: $0.path(percentEncoded: false)) }) else { return nil }
+            let k = 170 / max(1, min(full.size.width, full.size.height))
+            return full.preparingThumbnail(of: CGSize(width: full.size.width * k, height: full.size.height * k))
         }.value
         guard let made, !Task.isCancelled else { return }
         thumbnails.setObject(made, forKey: key)
@@ -91,6 +141,12 @@ struct BodyFigure: View {
     var main: Set<String>
     var also: Set<String> = []
     var back = false
+    /// Grey and red like the exercise drawings, whatever the theme.
+    var drawing = false
+
+    static func isBack(_ muscle: String) -> Bool {
+        ["Traps", "Upper back", "Lats", "Lower back", "Triceps", "Glutes", "Hamstrings", "Calves"].contains(muscle)
+    }
 
     private struct Part {
         var muscle: String?
@@ -143,7 +199,7 @@ struct BodyFigure: View {
                         .applying(CGAffineTransform(rotationAngle: turn.radians))
                         .applying(CGAffineTransform(translationX: x, y: part.y))
                     context.fill(path, with: .color(color(part.muscle)))
-                    context.stroke(path, with: .color(theme.background), lineWidth: 1.6)
+                    context.stroke(path, with: .color(drawing ? .white : theme.background), lineWidth: 1.6)
                 }
             }
         }
@@ -152,11 +208,12 @@ struct BodyFigure: View {
     }
 
     private func color(_ muscle: String?) -> Color {
-        let strong = theme.isDark ? theme.action : theme.ink
-        guard let muscle else { return theme.notTaken }
+        let strong = drawing ? Color(hex: 0xF03A3A) : theme.isDark ? theme.action : theme.ink
+        let plain = drawing ? Color(hex: 0xBCC3CD) : theme.notTaken
+        guard let muscle else { return plain }
         if main.contains(muscle) { return strong }
         if also.contains(muscle) { return strong.opacity(0.5) }
-        return theme.notTaken
+        return plain
     }
 }
 
@@ -167,6 +224,8 @@ struct ExerciseDetail: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     var name: String
+    @ObservedObject private var own = OwnPictures.shared
+    @State private var chosen: PhotosPickerItem?
     private var exercise: LibraryExercise? { Library.find(name) }
 
     var body: some View {
@@ -174,7 +233,7 @@ struct ExerciseDetail: View {
             SheetBar(title: "Exercise") { dismiss() }
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    if let exercise, exercise.pics > 0 { MovingPicture(exercise: exercise) }
+                    picture
                     VStack(alignment: .leading, spacing: 4) {
                         Text(name).font(.title.bold())
                         if let exercise { Text(exercise.gear).foregroundStyle(theme.secondary) }
@@ -197,6 +256,39 @@ struct ExerciseDetail: View {
             }
         }
         .background(theme.background.ignoresSafeArea())
+        .onChange(of: chosen) { _, item in
+            guard let item else { return }
+            Task {
+                if let raw = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: raw) {
+                    own.set(image, for: name)
+                }
+                chosen = nil
+            }
+        }
+    }
+
+    private var picture: some View {
+        VStack(spacing: 10) {
+            let mine = own.image(name)
+            if let mine {
+                Image(uiImage: mine).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 280)
+                    .modifier(PictureFrame())
+            } else if let exercise, exercise.pics > 0 {
+                MovingPicture(exercise: exercise)
+            }
+            HStack(spacing: 10) {
+                PhotosPicker(selection: $chosen, matching: .images) {
+                    Text(mine == nil ? "Use my own picture" : "Change picture")
+                }
+                .buttonStyle(FlatButton(quiet: true, height: 42))
+                if mine != nil {
+                    Button("Remove") { own.set(nil, for: name) }
+                        .buttonStyle(FlatButton(quiet: true, height: 42))
+                        .frame(width: 110)
+                }
+            }
+        }
     }
 
     private func muscles(_ exercise: LibraryExercise) -> some View {
@@ -232,9 +324,18 @@ struct ExerciseDetail: View {
     }
 }
 
+private struct PictureFrame: ViewModifier {
+    @Environment(\.theme) private var theme
+    func body(content: Content) -> some View {
+        content
+            .background(.white)
+            .clipShape(RoundedRectangle(cornerRadius: 28))
+            .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(theme.outline, lineWidth: outlineWidth) }
+    }
+}
+
 /// Swaps between the start and end position, like Hevy's moving pictures.
 private struct MovingPicture: View {
-    @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var still
     var exercise: LibraryExercise
 
@@ -246,9 +347,8 @@ private struct MovingPicture: View {
                 picture(1).opacity(end ? 1 : 0).animation(.easeInOut(duration: 0.35), value: end)
             }
         }
-        .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 28))
-        .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(theme.outline, lineWidth: outlineWidth) }
+        .frame(maxWidth: .infinity, maxHeight: exercise.art == true ? 280 : nil)
+        .modifier(PictureFrame())
         .accessibilityHidden(true)
     }
 
@@ -279,14 +379,14 @@ struct LibrarySheet: View {
     private var filtering: Bool { !query.isEmpty || muscle != nil || gear != nil }
 
     private var results: [LibraryExercise] {
-        let words = query.lowercased().split(separator: " ").map(String.init)
+        let words = Library.plain(query).split(separator: " ").map(String.init)
         let list = Library.all.filter { exercise in
             (muscle == nil || exercise.muscle == muscle) && (gear == nil || exercise.gear == gear)
                 && words.allSatisfy { exercise.words.contains($0) }
         }
         // Exercises with all the words in their name come first, then the common ones.
         func rank(_ exercise: LibraryExercise) -> Int {
-            let name = exercise.name.lowercased()
+            let name = Library.plain(exercise.name)
             return (words.allSatisfy { name.contains($0) } ? 0 : 2) + (exercise.top == true ? 0 : 1)
         }
         return (0..<4).flatMap { level in list.filter { rank($0) == level } }

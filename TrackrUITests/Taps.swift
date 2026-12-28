@@ -85,6 +85,12 @@ final class Taps: XCTestCase {
         shot("library")
         let search = app.textFields["Search exercises"]
         search.tap()
+        search.typeText("chest supported")
+        sleep(1)
+        shot("library-supported")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chest Supported Row (Machine)'")).firstMatch.exists)
+        app.buttons["Clear search"].tap()
+        search.tap()
         search.typeText("chest press")
         sleep(1)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chest Press (Machine)'")).firstMatch.tap()
@@ -103,11 +109,33 @@ final class Taps: XCTestCase {
         shot("exercise")
     }
 
+    func test7PlusFollowsTheScreen() {
+        for (tab, title) in [("today", "New task"), ("nutrition", "Log food"), ("workouts", "New routine"), ("you", "New task")] {
+            open("-tab", tab)
+            app.buttons["Add"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 3), "+ on \(tab) should open \(title)")
+            XCTAssertTrue(app.buttons["Medicine"].exists)
+            if tab == "workouts" { shot("plus-workouts") }
+        }
+        open("-tab", "workouts", "-theme", "dark")
+        app.buttons["Explore"].tap()
+        sleep(2)
+        shot("library-dark")
+        let search = app.textFields["Search exercises"]
+        search.tap()
+        search.typeText("chest supported row")
+        sleep(1)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Chest Supported Row (Machine)'")).firstMatch.tap()
+        sleep(2)
+        shot("exercise-supported")
+    }
+
     func test5FoodNumbers() {
         open("-tab", "nutrition")
         app.buttons["Add"].firstMatch.tap()
         sleep(1)
-        app.buttons["Food"].tap()
+        XCTAssertTrue(app.staticTexts["Log food"].waitForExistence(timeout: 3), "+ on Nutrition should open food")
+        XCTAssertTrue(app.buttons["Task"].exists)
         let calories = app.textFields["Calories"]
         calories.tap()
         calories.typeText("250")

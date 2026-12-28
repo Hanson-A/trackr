@@ -40,6 +40,15 @@ struct RootView: View {
 
     private var theme: Theme { store.theme }
 
+    /// The + starts on whatever the screen you're on is about.
+    private var addKind: AddSheet.Kind {
+        switch tab {
+        case .nutrition: return store.settings.showNutrition ? .food : store.settings.showMedicine ? .medicine : .task
+        case .workouts: return store.settings.showWorkouts ? .workout : .task
+        case .today, .you: return .task
+        }
+    }
+
     private var tabs: [AppTab] {
         AppTab.allCases.filter {
             switch $0 {
@@ -65,7 +74,7 @@ struct RootView: View {
         .toggleStyle(FlatToggle())
         .environment(\.theme, theme)
         .preferredColorScheme(theme.isDark ? .dark : .light)
-        .sheet(isPresented: $adding) { AddSheet().styled(store) }
+        .sheet(isPresented: $adding) { AddSheet(kind: addKind).styled(store) }
         .fullScreenCover(isPresented: $training) { ActiveWorkoutView().styled(store) }
         .onReceive(clock) { store.now = $0 }
         .onChange(of: phase, initial: true) { _, new in

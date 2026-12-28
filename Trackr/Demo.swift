@@ -35,7 +35,7 @@ enum Demo {
         let push = WorkoutRoutine(name: "Full Body", exercises: ["Chest Press (Machine)", "Seated Shoulder Press (Machine)",
                                   "Preacher Curl (Machine)", "Leg Press (Machine)"].map { Exercise(name: $0, sets: 2, rest: 0) },
                                   weekdays: everyDay, minutes: 1435)
-        d.routines = [push, WorkoutRoutine(name: "Pull day", exercises: [Exercise(name: "Lat Pulldown (Cable)"), Exercise(name: "Seated Row (Cable)")])]
+        d.routines = [push, WorkoutRoutine(name: "Pull day", exercises: [Exercise(name: "Chest Supported Row (Machine)"), Exercise(name: "Lat Pulldown (Cable)"), Exercise(name: "Seated Row (Cable)")])]
         for (back, length) in [(6, 52), (4, 48), (2, 61)] {
             let start = Date().addingTimeInterval(Double(-back * 86400))
             d.workouts.append(WorkoutLog(routineID: push.id, name: "Full Body", start: start,
