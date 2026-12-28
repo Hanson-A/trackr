@@ -41,6 +41,7 @@ jobs:
                   if n.startswith('shot-'): shutil.copy('raw/'+a['exportedFileName'],'shots/'+n.split('_')[0][5:]+'.png')
           P
           grep -E "error:|Test Case|SUCCEEDED|FAILED" test.log > shots/results.txt || true
+          avconvert --source shots/taps.mp4 --output small.mp4 --preset Preset960x540 --replace && mv small.mp4 shots/taps.mp4
           for f in shots/*.png; do sips -Z 1400 "$f" >/dev/null; done
           ls -la shots
       - name: Save them to the screenshots branch

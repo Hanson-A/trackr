@@ -59,6 +59,7 @@ final class Taps: XCTestCase {
         weight.tap()
         sleep(1)
         shot("train-cleared")
+        XCTAssertNotEqual(weight.value as? String, "130", "tapping should clear it")
         weight.typeText("5")
         XCTAssertEqual(weight.value as? String, "5", "the old number should be gone")
         app.textFields["Reps, set 1"].firstMatch.tap()

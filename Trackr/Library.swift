@@ -58,6 +58,8 @@ struct ExerciseThumb: View {
                 Image(uiImage: image).resizable().scaledToFill()
                     .frame(width: size, height: size)
                     .grayscale(1)
+                    .brightness(0.14)
+                    .contrast(1.15)
             } else {
                 Icon("dumbbell", size: size * 0.5).foregroundStyle(theme.onHighlight)
             }
@@ -98,33 +100,33 @@ struct BodyFigure: View {
     }
 
     private static let shared: [Part] = [
-        Part(x: 50, y: 13, w: 19, h: 24, single: true),
-        Part(muscle: "Neck", x: 50, y: 28, w: 11, h: 10, single: true),
-        Part(muscle: "Shoulders", x: 26, y: 45, w: 17, h: 19, turn: 20),
-        Part(muscle: "Forearms", x: 12, y: 96, w: 10, h: 30, turn: 10),
-        Part(x: 8, y: 117, w: 8, h: 12, turn: 10),
-        Part(x: 36, y: 213, w: 12, h: 8)
+        Part(x: 50, y: 13, w: 18, h: 23, single: true),
+        Part(muscle: "Neck", x: 50, y: 27, w: 13, h: 13, single: true),
+        Part(muscle: "Shoulders", x: 25, y: 46, w: 20, h: 21, turn: 25),
+        Part(muscle: "Forearms", x: 11, y: 97, w: 12, h: 33, turn: 9),
+        Part(x: 6.5, y: 119, w: 9, h: 14, turn: 8),
+        Part(x: 36, y: 213, w: 15, h: 9, turn: -6)
     ]
     private static let front: [Part] = [
-        Part(muscle: "Traps", x: 39, y: 35, w: 17, h: 8, turn: -24),
-        Part(muscle: "Chest", x: 40, y: 51, w: 21, h: 19, turn: -4),
-        Part(muscle: "Biceps", x: 19, y: 68, w: 12, h: 27, turn: 10),
-        Part(muscle: "Abs", x: 50, y: 83, w: 20, h: 40, single: true),
-        Part(muscle: "Abs", x: 35, y: 82, w: 8, h: 32, turn: -5),
-        Part(muscle: "Abductors", x: 31, y: 109, w: 10, h: 18, turn: 12),
-        Part(muscle: "Adductors", x: 45, y: 125, w: 8, h: 30, turn: -8),
-        Part(muscle: "Quads", x: 35, y: 137, w: 18, h: 50, turn: 3),
-        Part(muscle: "Calves", x: 35, y: 186, w: 13, h: 44)
+        Part(muscle: "Traps", x: 39, y: 35, w: 22, h: 9, turn: -22),
+        Part(muscle: "Abductors", x: 30, y: 113, w: 13, h: 24, turn: 8),
+        Part(muscle: "Abs", x: 36, y: 84, w: 14, h: 38, turn: -6),
+        Part(muscle: "Abs", x: 50, y: 86, w: 22, h: 44, single: true),
+        Part(muscle: "Chest", x: 39, y: 53, w: 24, h: 21, turn: -5),
+        Part(muscle: "Biceps", x: 18, y: 70, w: 14.5, h: 31, turn: 9),
+        Part(muscle: "Adductors", x: 45, y: 126, w: 12, h: 34, turn: -5),
+        Part(muscle: "Quads", x: 35, y: 140, w: 21, h: 58, turn: 2),
+        Part(muscle: "Calves", x: 35.5, y: 189, w: 15, h: 48)
     ]
     private static let rear: [Part] = [
-        Part(muscle: "Traps", x: 42, y: 41, w: 15, h: 20, turn: -18),
-        Part(muscle: "Upper back", x: 40, y: 59, w: 19, h: 17, turn: -6),
-        Part(muscle: "Triceps", x: 19, y: 68, w: 12, h: 27, turn: 10),
-        Part(muscle: "Lats", x: 37, y: 78, w: 15, h: 30, turn: -10),
-        Part(muscle: "Lower back", x: 50, y: 93, w: 18, h: 22, single: true),
-        Part(muscle: "Glutes", x: 39, y: 114, w: 21, h: 21),
-        Part(muscle: "Hamstrings", x: 36, y: 147, w: 18, h: 42, turn: 3),
-        Part(muscle: "Calves", x: 35, y: 189, w: 14, h: 40)
+        Part(muscle: "Lower back", x: 50, y: 95, w: 26, h: 27, single: true),
+        Part(muscle: "Lats", x: 37, y: 78, w: 21, h: 38, turn: -9),
+        Part(muscle: "Upper back", x: 40, y: 59, w: 21, h: 20, turn: -6),
+        Part(muscle: "Traps", x: 43, y: 43, w: 16, h: 26, turn: -14),
+        Part(muscle: "Triceps", x: 18, y: 70, w: 14.5, h: 31, turn: 9),
+        Part(muscle: "Hamstrings", x: 36, y: 147, w: 21, h: 48, turn: 2),
+        Part(muscle: "Glutes", x: 39, y: 115, w: 23, h: 24),
+        Part(muscle: "Calves", x: 35.5, y: 189, w: 16, h: 47)
     ]
 
     var body: some View {
@@ -141,6 +143,7 @@ struct BodyFigure: View {
                         .applying(CGAffineTransform(rotationAngle: turn.radians))
                         .applying(CGAffineTransform(translationX: x, y: part.y))
                     context.fill(path, with: .color(color(part.muscle)))
+                    context.stroke(path, with: .color(theme.background), lineWidth: 1.6)
                 }
             }
         }
@@ -150,10 +153,10 @@ struct BodyFigure: View {
 
     private func color(_ muscle: String?) -> Color {
         let strong = theme.isDark ? theme.action : theme.ink
-        guard let muscle else { return theme.notTaken.opacity(0.7) }
+        guard let muscle else { return theme.notTaken }
         if main.contains(muscle) { return strong }
         if also.contains(muscle) { return strong.opacity(0.5) }
-        return theme.notTaken.opacity(0.7)
+        return theme.notTaken
     }
 }
 
@@ -281,8 +284,12 @@ struct LibrarySheet: View {
             (muscle == nil || exercise.muscle == muscle) && (gear == nil || exercise.gear == gear)
                 && words.allSatisfy { exercise.words.contains($0) }
         }
-        // Common gym exercises first.
-        return list.filter { $0.top == true } + list.filter { $0.top != true }
+        // Exercises with all the words in their name come first, then the common ones.
+        func rank(_ exercise: LibraryExercise) -> Int {
+            let name = exercise.name.lowercased()
+            return (words.allSatisfy { name.contains($0) } ? 0 : 2) + (exercise.top == true ? 0 : 1)
+        }
+        return (0..<4).flatMap { level in list.filter { rank($0) == level } }
     }
 
     var body: some View {

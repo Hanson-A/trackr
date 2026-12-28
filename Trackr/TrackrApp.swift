@@ -119,13 +119,14 @@ struct BottomBar: View {
     var add: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
+        // Apple's bar is 83 points tall: 62 of glass and 21 below it for the home indicator.
+        HStack(alignment: .top, spacing: 0) {
             GlassTabs(tab: $tab, tabs: tabs, tint: UIColor(theme.accentText))
-                .frame(height: 64)
+                .frame(height: 83)
             Button(action: add) {
                 Icon("plus", size: 26)
                     .foregroundStyle(theme.onAction)
-                    .frame(width: 60, height: 60)
+                    .frame(width: 62, height: 62)
                     .background(theme.action, in: Circle())
                     .overlay { Circle().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
             }
@@ -133,6 +134,7 @@ struct BottomBar: View {
             .accessibilityLabel("Add")
             .padding(.trailing, 20)
         }
+        .ignoresSafeArea(.container, edges: .bottom)
     }
 }
 
@@ -161,7 +163,7 @@ struct GlassTabs: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITabBar, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? 300, height: proposal.height ?? 64)
+        CGSize(width: proposal.width ?? 300, height: proposal.height ?? 83)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }

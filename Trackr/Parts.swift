@@ -118,7 +118,7 @@ struct NumberField: View {
 
     var body: some View {
         TextField("", text: $text,
-                  prompt: Text(before == 0 ? "0" : show(before)).foregroundStyle(theme.secondary.opacity(0.6)))
+                  prompt: Text(typing ? "" : "0").foregroundStyle(theme.secondary.opacity(0.6)))
             .keyboardType(decimals ? .decimalPad : .numberPad)
             .focused($typing)
             .onAppear {
