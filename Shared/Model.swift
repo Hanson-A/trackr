@@ -146,7 +146,7 @@ struct Portion: Codable, Equatable, Hashable {
     func text(_ amount: Double) -> String {
         let n = amount.formatted(.number.precision(.fractionLength(0...2)))
         if self == .gram || self == .ounce { return "\(n) \(label)" }
-        return amount == 1 ? label : "\(n) x \(label)"
+        return amount == 1 ? label : "\(n) x \(label.hasPrefix("1 ") ? String(label.dropFirst(2)) : label)"
     }
 }
 

@@ -6,7 +6,8 @@ extension Store {
     // MARK: Focus
 
     func startFocus(_ title: String, item: UUID?) {
-        let blocks = settings.focus.blocks
+        // The tests run minutes as seconds.
+        let blocks = Demo.fast ? settings.focus.blocks.map { FocusBlock(kind: $0.kind, seconds: $0.seconds / 60) } : settings.focus.blocks
         data.focus = FocusSession(title: title, item: item, blocks: blocks, end: Date().addingTimeInterval(Double(blocks[0].seconds)))
         focusDone = nil
         Task {

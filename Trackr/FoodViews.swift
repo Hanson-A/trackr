@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import VisionKit
 
@@ -13,7 +14,7 @@ struct SheetHeader<Trailing: View>: View {
             Spacer()
             Text(title).font(.headline)
             Spacer()
-            trailing.frame(minWidth: 44, minHeight: 44)
+            trailing.frame(width: 44, height: 44)
         }
         .padding(.horizontal, 14).padding(.top, 14)
     }
@@ -381,7 +382,7 @@ struct PortionSheet: View {
                     }
                     .animation(.snappy, value: now)
                     NutrientLines(n: now)
-                    Button(old == nil ? "Add" : "Save") { save() }.buttonStyle(FlatButton())
+                    Button(old == nil ? "Add" : "Save") { save() }.buttonStyle(FlatButton()).accessibilityIdentifier("save-food")
                         .disabled(amount <= 0).opacity(amount > 0 ? 1 : 0.4)
                     if let old {
                         Button("Delete", role: .destructive) {
@@ -471,18 +472,20 @@ struct BarcodeSheet: View {
     @State private var note: String?
     @State private var food: FoodItem?
     @State private var byHand = false
+    @State private var camera = false
+    @State private var asked = false
 
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(title: "Scan a barcode") { Color.clear }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
+                    if camera {
                         Scanner(paused: looking || food != nil) { found in look(found) }
                             .frame(height: 320)
                             .clipShape(RoundedRectangle(cornerRadius: 28))
                             .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(theme.outline, lineWidth: outlineWidth) }
-                    } else {
+                    } else if asked {
                         Text("The camera isn't available. Allow it for Trackr in your iPhone's Settings, or type the number under the barcode.")
                             .foregroundStyle(theme.secondary)
                     }
@@ -500,6 +503,12 @@ struct BarcodeSheet: View {
             .scrollDismissesKeyboard(.interactively)
         }
         .background(theme.background.ignoresSafeArea())
+        .task {
+            // The first time, this is what makes iOS ask for the camera.
+            let allowed = await AVCaptureDevice.requestAccess(for: .video)
+            camera = allowed && DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+            asked = true
+        }
         .sheet(item: $food) { item in
             PortionSheet(food: item, meal: meal, day: day) { entry in onSave(entry); dismiss() }.styled(store)
         }

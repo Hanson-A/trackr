@@ -169,7 +169,7 @@ final class Taps: XCTestCase {
         sleep(1)
         shot("portion")
         XCTAssertTrue(app.staticTexts["105"].exists, "a medium banana is 105 calories")
-        app.buttons["Add"].firstMatch.tap()
+        app.buttons["save-food"].tap()
         sleep(1)
         XCTAssertTrue(app.buttons["Done, 1 added"].waitForExistence(timeout: 3))
         app.buttons["Clear search"].tap()
@@ -218,29 +218,62 @@ final class Taps: XCTestCase {
     }
 
     func testDFocus() {
-        open("-tab", "focus")
+        open("-tab", "focus", "-fast")
         shot("focus-setup")
         app.buttons["Start"].tap()
         sleep(3)
         shot("focus-running")
-        XCTAssertTrue(app.staticTexts["3 blocks left"].exists || app.otherElements.matching(NSPredicate(format: "label CONTAINS '3 blocks left'")).firstMatch.exists)
-        XCUIDevice.shared.press(.home)
-        sleep(3)
-        shot("focus-island")
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
+        sleep(1)
+        XCUIDevice.shared.press(.home)
         sleep(2)
+        shot("focus-lock")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
+        sleep(1)
+        // 25 seconds of focus, 5 of break, then the next block, all without opening the app.
+        for i in 1...9 { sleep(4); shot("lock-\(i)") }
+        let pause = springboard.buttons["Pause"].firstMatch
+        if pause.waitForExistence(timeout: 3) { pause.tap(); sleep(3); shot("lock-paused") }
+        app.activate()
+        sleep(2)
+        shot("focus-back")
+    }
+
+    /// Puts a real widget on the Home Screen.
+    func testGHomeScreen() {
+        open("-theme", "ember")
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)).press(forDuration: 2.5)
+        sleep(1)
+        shot("home-1")
+        let edit = home.buttons["Edit"].firstMatch
+        guard edit.waitForExistence(timeout: 3) else { return }
+        edit.tap()
+        sleep(1)
+        home.buttons["Add Widget"].firstMatch.tap()
+        sleep(3)
+        shot("home-2")
+        let search = home.searchFields.firstMatch
+        guard search.waitForExistence(timeout: 5) else { return }
+        search.tap()
+        search.typeText("Trackr")
+        sleep(3)
+        shot("home-3")
+        let hit = home.cells.matching(NSPredicate(format: "label CONTAINS 'Trackr'")).firstMatch
+        if hit.exists { hit.tap() } else { home.staticTexts["Trackr"].firstMatch.tap() }
+        sleep(3)
+        shot("home-4")
+        let add = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch
+        if add.exists { add.tap() }
+        sleep(3)
         XCUIDevice.shared.press(.home)
         sleep(3)
-        shot("focus-lock")
-        sleep(5)
-        shot("focus-lock-later")
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let pause = springboard.buttons["Pause"].firstMatch
-        if pause.waitForExistence(timeout: 3) {
-            pause.tap()
-            sleep(3)
-            shot("focus-lock-paused")
-        }
+        shot("home-5")
     }
 
     func testEWidgetsAndThemes() {

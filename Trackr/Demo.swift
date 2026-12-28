@@ -4,6 +4,7 @@ import Foundation
 enum Demo {
     #if DEBUG
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
+    static let fast = ProcessInfo.processInfo.arguments.contains("-fast")
     static var tab: AppTab { AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .today }
     static var sheet: String { on ? UserDefaults.standard.string(forKey: "sheet") ?? "" : "" }
 
@@ -67,6 +68,7 @@ enum Demo {
     }
     #else
     static let on = false
+    static let fast = false
     static var tab: AppTab { .today }
     static var sheet: String { "" }
     static var data: AppData { AppData() }

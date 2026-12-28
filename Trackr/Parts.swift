@@ -215,6 +215,7 @@ struct Field: View {
             Text(title).font(.footnote).foregroundStyle(theme.secondary)
             TextField(title, text: $text, prompt: Text("e.g. " + prompt).foregroundStyle(theme.secondary.opacity(0.6)))
                 .font(.title3.weight(.semibold))
+                .accessibilityLabel(title)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
