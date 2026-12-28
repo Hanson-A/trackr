@@ -99,7 +99,7 @@ struct TodayView: View {
                     }
                     .buttonStyle(FlatButton())
                 }
-                Button("Later") { withAnimation(.snappy) { store.later(row) } }
+                Button("Later") { withAnimation(.spring(duration: 0.45, bounce: 0.25)) { store.later(row) } }
                     .buttonStyle(FlatButton(quiet: true))
                     .frame(width: 110)
                     .accessibilityHint("Moves it an hour later")
@@ -149,7 +149,7 @@ struct TodayView: View {
     }
 
     private func tick(_ row: DayRow) {
-        withAnimation(.snappy) { store.toggle(row) }
+        withAnimation(.spring(duration: 0.45, bounce: 0.25)) { store.toggle(row) }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 }

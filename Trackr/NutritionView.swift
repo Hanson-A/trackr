@@ -5,6 +5,9 @@ struct NutritionView: View {
     @Environment(\.theme) private var theme
     @State private var food: FoodEntry? = nil
     @State private var shown: DayRow? = nil
+    @State private var filled = 0.0
+    @State private var cupsBefore = 0
+    @State private var goalHits = 0
 
     var body: some View {
         Page {
@@ -37,25 +40,28 @@ struct NutritionView: View {
         return ZStack {
             Circle().strokeBorder(theme.outline, lineWidth: 18.2)
             Circle().strokeBorder(theme.surface, lineWidth: 15).padding(1.6)
-            if share > 0 {
-                Circle().inset(by: 9.1).trim(from: 0, to: share)
+            if filled > 0 {
+                Circle().inset(by: 9.1).trim(from: 0, to: filled)
                     .stroke(theme.actionOutline, style: StrokeStyle(lineWidth: 18.2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Circle().inset(by: 9.1).trim(from: 0, to: share)
+                Circle().inset(by: 9.1).trim(from: 0, to: filled)
                     .stroke(theme.action, style: StrokeStyle(lineWidth: 15, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             VStack(spacing: 0) {
                 Text(eaten, format: .number).font(.system(size: 34, weight: .bold))
+                    .contentTransition(.numericText(value: Double(eaten)))
+                    .animation(.snappy, value: eaten)
                 Text("of \(goal.formatted()) Cals").font(.subheadline).foregroundStyle(theme.secondary)
             }
             .accessibilityElement(children: .combine)
             ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
                 let spot = Self.spots[index]
                 Button { food = entry } label: {
-                    Icon(entry.kind.icon, size: 56).contentShape(Rectangle())
+                    Icon(entry.kind.icon, size: 56).floating(index).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(Press())
+                .transition(.scale(scale: 0.2).combined(with: .opacity))
                 .accessibilityLabel("\(entry.name), \(entry.calories) calories")
                 .offset(x: spot.x * 255, y: spot.y * 255)
             }
@@ -63,6 +69,9 @@ struct NutritionView: View {
         .frame(width: size, height: size)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 56)
+        .animation(.spring(duration: 0.6, bounce: 0.5), value: recent.map(\.id))
+        .onAppear { withAnimation(.spring(duration: 1, bounce: 0.2).delay(0.1)) { filled = share } }
+        .onChange(of: share) { _, new in withAnimation(.spring(duration: 0.9, bounce: 0.25)) { filled = new } }
     }
 
     private var macros: some View {
@@ -106,24 +115,12 @@ struct NutritionView: View {
     }
 
     private func pill(_ dose: DayRow) -> some View {
-        VStack(spacing: 0) {
-            Button { shown = dose } label: { Icon("pill", size: 54).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Medicine at \(Day.time(dose.minutes ?? 0))")
-                .accessibilityHint("Shows which medicine it is")
-                .popover(isPresented: isShown(dose)) { details(dose) }
-            Button {
-                withAnimation(.snappy) { store.toggle(dose) }
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            } label: {
-                Icon("check-bold", size: 26)
-                    .foregroundStyle(dose.isDone ? theme.taken : theme.notTaken)
-                    .frame(width: 60, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(dose.isDone ? "Taken" : "Not taken yet")
-            .accessibilityHint("Logs it as taken")
+        PillDose(done: dose.isDone, time: Day.time(dose.minutes ?? 0), isShown: isShown(dose)) {
+            shown = dose
+        } log: {
+            store.toggle(dose)
+        } details: {
+            details(dose)
         }
     }
 
@@ -151,14 +148,76 @@ struct NutritionView: View {
         let count = min(12, max(store.settings.waterGoal, 1))
         return HStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { i in
-                Button { withAnimation(.snappy) { store.tapCup(i) } } label: {
-                    Drop(full: i < store.cups)
+                Button { tapCup(i, of: count) } label: {
+                    // Several at once fill one after the other.
+                    Drop(full: i < store.cups, delay: Double(max(0, i - cupsBefore)) * 0.07, wave: goalHits, place: i)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(Press(scale: 0.8))
                 .accessibilityLabel("Cup \(i + 1), \(i < store.cups ? "full" : "empty")")
             }
+        }
+    }
+
+    private func tapCup(_ i: Int, of count: Int) {
+        cupsBefore = store.cups
+        store.tapCup(i)
+        guard store.cups > cupsBefore else {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            return
+        }
+        if store.cups >= count {
+            goalHits += 1
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } else {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        }
+    }
+}
+
+/// The pill says which medicine it is, the check under it logs it.
+struct PillDose<Details: View>: View {
+    @Environment(\.theme) private var theme
+    var done: Bool
+    var time: String
+    @Binding var isShown: Bool
+    var show: () -> Void
+    var log: () -> Void
+    @ViewBuilder var details: Details
+    @State private var takes = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button(action: show) {
+                Icon("pill", size: 54).hop(takes, height: 12, tilt: 16).contentShape(Rectangle())
+            }
+            .buttonStyle(Press())
+            .accessibilityLabel("Medicine at \(time)")
+            .accessibilityHint("Shows which medicine it is")
+            .popover(isPresented: $isShown) { details }
+            Button {
+                if !done { takes += 1 }
+                log()
+                UIImpactFeedbackGenerator(style: done ? .light : .medium).impactOccurred()
+            } label: {
+                ZStack {
+                    CheckShape()
+                        .stroke(theme.notTaken, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    CheckShape().trim(from: 0, to: done ? 1 : 0)
+                        .stroke(theme.taken, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        .opacity(done ? 1 : 0)
+                        .animation(.spring(duration: 0.45, bounce: 0.2).delay(done ? 0.08 : 0), value: done)
+                }
+                .frame(width: 24, height: 20)
+                .hop(takes, height: 4)
+                .background { Burst(trigger: takes, color: theme.taken, radius: 32, dots: 10) }
+                .frame(width: 60, height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(Press())
+            .accessibilityLabel(done ? "Taken" : "Not taken yet")
+            .accessibilityHint("Logs it as taken")
         }
     }
 }
@@ -166,12 +225,23 @@ struct NutritionView: View {
 struct Drop: View {
     @Environment(\.theme) private var theme
     var full: Bool
+    var delay: Double = 0
+    /// Goes up when the day's goal is reached, and every drop hops in a row.
+    var wave = 0
+    var place = 0
+    @State private var fills = 0
     var body: some View {
         ZStack {
-            if full { DropShape().fill(theme.water) }
+            DropShape().fill(theme.water)
+                .mask(alignment: .bottom) { Rectangle().frame(height: full ? 25 : 0) }
             DropShape().stroke(full ? theme.water : theme.outline, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
         }
         .frame(width: 20, height: 25)
+        .animation(.spring(duration: 0.5, bounce: 0.1).delay(full ? delay : 0), value: full)
+        .hop(fills, height: 7, delay: delay)
+        .hop(wave, height: 12, delay: 0.45 + Double(place) * 0.06)
+        .background { Burst(trigger: fills, color: theme.water, radius: 24, dots: 7) }
+        .onChange(of: full) { _, now in if now { fills += 1 } }
     }
 }
 

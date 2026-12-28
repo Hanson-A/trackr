@@ -53,6 +53,8 @@ struct Exercise: Identifiable, Codable, Equatable {
     var id = UUID()
     var name = ""
     var sets = 3
+    /// Rest in seconds: nil uses the usual one from settings, 0 is off.
+    var rest: Int?
 }
 
 struct WorkoutRoutine: Identifiable, Codable, Equatable {
@@ -60,6 +62,7 @@ struct WorkoutRoutine: Identifiable, Codable, Equatable {
     var name = ""
     var exercises: [Exercise] = []
     var weekdays: Set<Int> = []
+    var folder: String?
     var minutes: Int?
 }
 
@@ -74,6 +77,8 @@ struct ExerciseLog: Identifiable, Codable, Equatable {
     var id = UUID()
     var name = ""
     var sets: [SetLog] = []
+    var rest: Int?
+    var note: String?
 }
 
 struct WorkoutLog: Identifiable, Codable, Equatable {
@@ -117,6 +122,7 @@ struct AppData: Codable, Equatable {
     var medicines: [Medicine] = []
     var foods: [FoodEntry] = []
     var routines: [WorkoutRoutine] = []
+    var folders: [String]?
     var workouts: [WorkoutLog] = []
     var activeWorkout: WorkoutLog?
     /// day -> row key -> when it was ticked

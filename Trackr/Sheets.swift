@@ -341,37 +341,26 @@ struct RoutineSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
     @State var routine: WorkoutRoutine
-    @State private var newExercise = ""
+    @State private var choosing = false
 
     private var exists: Bool { store.data.routines.contains { $0.id == routine.id } }
 
     var body: some View {
-        SheetFrame(title: exists ? "Edit workout" : "New workout", saveLabel: exists ? "Save" : "Add workout",
+        SheetFrame(title: exists ? "Edit routine" : "New routine", saveLabel: exists ? "Save" : "Add routine",
                    canSave: !trimmed(routine.name).isEmpty,
                    save: save, delete: exists ? { store.data.routines.removeAll { $0.id == routine.id } } : nil) {
             Field(title: "Name", prompt: "Push day", text: $routine.name)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Exercises").font(.headline)
                 ForEach($routine.exercises) { $exercise in
-                    HStack(spacing: 8) {
-                        TextField("Exercise", text: $exercise.name).font(.body.weight(.medium))
-                        Stepper("\(exercise.sets) sets", value: $exercise.sets, in: 1...12)
-                            .font(.subheadline)
-                            .fixedSize()
-                        Button { routine.exercises.removeAll { $0.id == exercise.id } } label: {
-                            Icon("close", size: 16).frame(width: 36, height: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Remove \(exercise.name)")
-                    }
+                    line($exercise)
                     Line()
                 }
-                Field(title: "Add an exercise", prompt: "Bench press", text: $newExercise)
-                    .submitLabel(.done)
-                    .onSubmit(append)
-                if !trimmed(newExercise).isEmpty {
-                    Button("Add exercise", action: append).buttonStyle(FlatButton(quiet: true, height: 44))
+                Button { choosing = true } label: {
+                    Label { Text("Add exercise") } icon: { Icon("plus", size: 18) }
                 }
+                .buttonStyle(FlatButton(quiet: true, height: 48))
+                .padding(.top, 4)
             }
             VStack(alignment: .leading, spacing: 12) {
                 Text("Show on Today (optional)").font(.headline)
@@ -379,17 +368,46 @@ struct RoutineSheet: View {
             }
             if !routine.weekdays.isEmpty { TimeRow(minutes: $routine.minutes) }
         }
+        .animation(.spring(duration: 0.4, bounce: 0.25), value: routine.exercises.map(\.id))
+        .sheet(isPresented: $choosing) {
+            LibrarySheet { names in routine.exercises += names.map { Exercise(name: $0) } }.styled(store)
+        }
     }
 
-    private func append() {
-        let name = trimmed(newExercise)
-        guard !name.isEmpty else { return }
-        routine.exercises.append(Exercise(name: name))
-        newExercise = ""
+    private func line(_ exercise: Binding<Exercise>) -> some View {
+        let item = exercise.wrappedValue
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 14) {
+                ExerciseThumb(name: item.name)
+                Text(item.name).font(.headline)
+                Spacer(minLength: 0)
+                Menu {
+                    Button("Move up") { move(item.id, -1) }.disabled(item.id == routine.exercises.first?.id)
+                    Button("Move down") { move(item.id, 1) }.disabled(item.id == routine.exercises.last?.id)
+                    Button("Remove", role: .destructive) { routine.exercises.removeAll { $0.id == item.id } }
+                } label: {
+                    Icon("dots", size: 20).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Options for \(item.name)")
+            }
+            HStack {
+                RestMenu(rest: item.rest ?? store.settings.restSeconds) { exercise.wrappedValue.rest = $0 }
+                Spacer()
+                Stepper(item.sets == 1 ? "1 set" : "\(item.sets) sets", value: exercise.sets, in: 1...12)
+                    .font(.subheadline.weight(.medium))
+                    .fixedSize()
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func move(_ id: UUID, _ by: Int) {
+        guard let i = routine.exercises.firstIndex(where: { $0.id == id }),
+              routine.exercises.indices.contains(i + by) else { return }
+        routine.exercises.swapAt(i, i + by)
     }
 
     private func save() {
-        append()
         routine.name = trimmed(routine.name)
         routine.exercises.removeAll { trimmed($0.name).isEmpty }
         if let i = store.data.routines.firstIndex(where: { $0.id == routine.id }) {

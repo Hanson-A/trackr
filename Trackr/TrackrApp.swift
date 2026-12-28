@@ -54,6 +54,9 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             theme.background.ignoresSafeArea()
             screen
+                .id(tab)
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .identity))
+                .animation(.easeOut(duration: 0.25), value: tab)
             BottomBar(tab: $tab, tabs: tabs) { adding = true }
                 .ignoresSafeArea(.keyboard)
         }
@@ -107,7 +110,8 @@ extension View {
     }
 }
 
-/// The only Liquid Glass in the app.
+/// The only Liquid Glass in the app. The tabs are Apple's own tab bar,
+/// so the glass bubble lifts, stretches and drags like it does in other apps.
 struct BottomBar: View {
     @Environment(\.theme) private var theme
     @Binding var tab: AppTab
@@ -115,43 +119,60 @@ struct BottomBar: View {
     var add: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 0) {
-                ForEach(tabs) { item in button(item) }
-            }
-            .padding(5)
-            .glassEffect(.regular.interactive(), in: Capsule())
-
+        HStack(spacing: 0) {
+            GlassTabs(tab: $tab, tabs: tabs, tint: UIColor(theme.accentText))
+                .frame(height: 64)
             Button(action: add) {
                 Icon("plus", size: 26)
                     .foregroundStyle(theme.onAction)
-                    .frame(width: 64, height: 64)
+                    .frame(width: 60, height: 60)
                     .background(theme.action, in: Circle())
                     .overlay { Circle().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Press())
             .accessibilityLabel("Add")
+            .padding(.trailing, 20)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
+    }
+}
+
+struct GlassTabs: UIViewRepresentable {
+    @Binding var tab: AppTab
+    var tabs: [AppTab]
+    var tint: UIColor
+
+    func makeUIView(context: Context) -> UITabBar {
+        let bar = UITabBar()
+        bar.delegate = context.coordinator
+        bar.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return bar
     }
 
-    private func button(_ item: AppTab) -> some View {
-        let on = item == tab
-        return Button {
-            withAnimation(.snappy(duration: 0.25)) { tab = item }
-        } label: {
-            VStack(spacing: 2) {
-                Icon(item.icon, size: 24)
-                Text(item.label).font(.system(size: 11, weight: .medium))
+    func updateUIView(_ bar: UITabBar, context: Context) {
+        context.coordinator.parent = self
+        if context.coordinator.shown != tabs {
+            context.coordinator.shown = tabs
+            bar.items = tabs.enumerated().map { i, item in
+                UITabBarItem(title: item.label, image: UIImage(named: "icon-" + item.icon), tag: i)
             }
-            .foregroundStyle(on ? theme.onAction : theme.ink)
-            .frame(maxWidth: .infinity)
-            .frame(height: 54)
-            .background { if on { Capsule().fill(theme.action) } }
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        bar.tintColor = tint
+        if let i = tabs.firstIndex(of: tab), bar.selectedItem !== bar.items?[i] { bar.selectedItem = bar.items?[i] }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITabBar, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 300, height: proposal.height ?? 64)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UITabBarDelegate {
+        var parent: GlassTabs
+        var shown: [AppTab] = []
+        init(_ parent: GlassTabs) { self.parent = parent }
+        func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+            guard parent.tabs.indices.contains(item.tag) else { return }
+            parent.tab = parent.tabs[item.tag]
+        }
     }
 }

@@ -1,5 +1,18 @@
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
+
+/// Everything in the app as one file, for keeping somewhere safe.
+struct Backup: Transferable {
+    var data: Data
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .json) { backup in
+            let url = URL.temporaryDirectory.appending(path: "Trackr backup \(Day.key(Date())).json")
+            try backup.data.write(to: url, options: .atomic)
+            return SentTransferredFile(url)
+        }
+    }
+}
 
 @MainActor
 final class Store: ObservableObject {
@@ -32,6 +45,16 @@ final class Store: ObservableObject {
         guard !Demo.on else { return }
         guard let raw = try? JSONEncoder().encode(data) else { return }
         try? raw.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    var backup: Backup { Backup(data: (try? JSONEncoder().encode(data)) ?? Data()) }
+
+    /// Reads a backup file, or returns nil if it isn't one.
+    static func readBackup(_ url: URL) -> AppData? {
+        let open = url.startAccessingSecurityScopedResource()
+        defer { if open { url.stopAccessingSecurityScopedResource() } }
+        guard let raw = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(AppData.self, from: raw)
     }
 
     var theme: Theme { Theme.of(data.settings.theme) }
@@ -139,7 +162,7 @@ final class Store: ObservableObject {
                 let old = i < last.count ? last[i] : last.last
                 sets.append(SetLog(weight: old?.weight ?? 0, reps: old?.reps ?? 0))
             }
-            log.exercises.append(ExerciseLog(name: exercise.name, sets: sets))
+            log.exercises.append(ExerciseLog(name: exercise.name, sets: sets, rest: exercise.rest))
         }
         data.activeWorkout = log
     }
@@ -160,6 +183,32 @@ final class Store: ObservableObject {
             if let match = log.exercises.first(where: { same($0.name, exercise) }) { return match.sets }
         }
         return []
+    }
+
+    /// The exercises you use most recently, newest first.
+    var recentExercises: [String] {
+        var seen = Set<String>()
+        let names = data.workouts.reversed().flatMap { $0.exercises.map(\.name) } + data.routines.flatMap { $0.exercises.map(\.name) }
+        return Array(names.filter { !$0.isEmpty && seen.insert(Library.key($0)).inserted }.prefix(8))
+    }
+
+    /// Adds exercises to the workout in progress, filled in from last time.
+    func add(_ names: [String]) {
+        for name in names {
+            let last = lastSets(name)
+            let sets = last.isEmpty ? [SetLog()] : last.map { SetLog(weight: $0.weight, reps: $0.reps) }
+            data.activeWorkout?.exercises.append(ExerciseLog(name: name, sets: sets))
+        }
+    }
+
+    /// Changing the rest in a workout also changes it in the routine it came from.
+    func setRest(_ seconds: Int, for exercise: ExerciseLog) {
+        guard let i = data.activeWorkout?.exercises.firstIndex(where: { $0.id == exercise.id }) else { return }
+        data.activeWorkout?.exercises[i].rest = seconds
+        guard let r = data.routines.firstIndex(where: { $0.id == data.activeWorkout?.routineID }) else { return }
+        for e in data.routines[r].exercises.indices where same(data.routines[r].exercises[e].name, exercise.name) {
+            data.routines[r].exercises[e].rest = seconds
+        }
     }
 
     private func same(_ a: String, _ b: String) -> Bool {

@@ -17,31 +17,32 @@ jobs:
       - name: Build for the simulator
         run: |
           set -o pipefail
-          xcodebuild -project Trackr.xcodeproj -scheme Trackr -configuration Debug \
+          xcodebuild build-for-testing -project Trackr.xcodeproj -scheme Taps -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
-      - name: Take pictures
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*(swift|unre)|BUILD|SUCCEEDED|FAILED"
+      - name: Use the app like a person and film it
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro Max' in x['name']][-1])")
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 1:52 --batteryState charged --batteryLevel 100
-          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/Trackr.app
           mkdir shots
-          shot() {
-            name=$1; shift
-            xcrun simctl launch --terminate-running-process "$ID" com.hanson.trackr -demo "$@"
-            sleep 7
-            xcrun simctl io "$ID" screenshot "shots/$name.png"
-            if xcrun simctl spawn "$ID" launchctl list | grep -q com.hanson.trackr; then echo "$name running"; else echo "$name CRASHED"; fi
-          }
-          for t in today nutrition workouts you; do shot "lemon-$t" -tab $t; done
-          for t in today nutrition workouts you; do shot "dark-$t" -tab $t -theme dark; done
-          shot mono-today -theme mono
-          shot empty -empty 1
-          shot add -sheet add
-          shot train -sheet train
+          xcrun simctl io "$ID" recordVideo --codec h264 -f shots/taps.mp4 &
+          FILM=$!
+          xcodebuild test-without-building -project Trackr.xcodeproj -scheme Taps -derivedDataPath build \
+            -destination "id=$ID" -resultBundlePath taps.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|SUCCEEDED|FAILED" || true
+          kill -INT $FILM; wait $FILM || true
+          xcrun xcresulttool export attachments --path taps.xcresult --output-path raw || true
+          python3 - <<'P'
+          import json,shutil
+          for t in json.load(open('raw/manifest.json')):
+              for a in t['attachments']:
+                  n=a['suggestedHumanReadableName']
+                  if n.startswith('shot-'): shutil.copy('raw/'+a['exportedFileName'],'shots/'+n.split('_')[0][5:]+'.png')
+          P
+          grep -E "error:|Test Case|SUCCEEDED|FAILED" test.log > shots/results.txt || true
           for f in shots/*.png; do sips -Z 1400 "$f" >/dev/null; done
+          ls -la shots
       - name: Save them to the screenshots branch
         run: |
           cd shots

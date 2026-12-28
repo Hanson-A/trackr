@@ -34,8 +34,9 @@ struct FlatButton: ButtonStyle {
                 Capsule().strokeBorder(quiet ? (theme.isDark ? theme.quietButton : theme.outline) : theme.actionOutline,
                                        lineWidth: outlineWidth)
             }
-            .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Capsule())
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(.spring(duration: 0.3, bounce: 0.5), value: configuration.isPressed)
     }
 }
 
@@ -43,7 +44,7 @@ struct FlatToggle: ToggleStyle {
     @Environment(\.theme) private var theme
     func makeBody(configuration: Configuration) -> some View {
         Button {
-            withAnimation(.snappy(duration: 0.2)) { configuration.isOn.toggle() }
+            withAnimation(.spring(duration: 0.35, bounce: 0.4)) { configuration.isOn.toggle() }
         } label: {
             HStack {
                 configuration.label
@@ -75,15 +76,72 @@ struct FlatToggle: ToggleStyle {
 struct Tick: View {
     @Environment(\.theme) private var theme
     var on: Bool
+    @State private var ticks = 0
     var body: some View {
         ZStack {
-            Circle().fill(on ? theme.action : theme.surface)
+            Circle().fill(theme.surface)
+            Circle().fill(theme.action).scaleEffect(on ? 1 : 0.01).opacity(on ? 1 : 0)
             Circle().strokeBorder(on ? theme.actionOutline : theme.outline, lineWidth: outlineWidth)
-            if on { Icon("check", size: 14).foregroundStyle(theme.onAction) }
+            CheckShape().trim(from: 0, to: on ? 1 : 0)
+                .stroke(theme.onAction, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                .frame(width: 14, height: 14)
+                .opacity(on ? 1 : 0)
         }
         .frame(width: 28, height: 28)
+        .hop(ticks, height: 3)
+        .background { Burst(trigger: ticks, color: theme.accentText) }
+        .animation(.spring(duration: 0.4, bounce: 0.35), value: on)
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
+        .onChange(of: on) { _, now in if now { ticks += 1 } }
+    }
+}
+
+/// A number you type. Tapping it clears it, and leaving it empty puts the old number back.
+struct NumberField: View {
+    @Environment(\.theme) private var theme
+    @Binding var value: Double
+    var decimals = false
+    @State private var text = ""
+    @State private var before = 0.0
+    @FocusState private var typing: Bool
+
+    init(value: Binding<Double>, decimals: Bool = true) {
+        _value = value
+        self.decimals = decimals
+    }
+    init(value: Binding<Int>) {
+        _value = Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0) })
+    }
+
+    private func show(_ number: Double) -> String { number == 0 ? "" : number.formatted(.number.grouping(.never)) }
+
+    var body: some View {
+        TextField("", text: $text,
+                  prompt: Text(before == 0 ? "0" : show(before)).foregroundStyle(theme.secondary.opacity(0.6)))
+            .keyboardType(decimals ? .decimalPad : .numberPad)
+            .focused($typing)
+            .onAppear {
+                before = value
+                text = show(value)
+            }
+            .onChange(of: typing) { _, now in
+                before = value
+                text = now ? "" : show(value)
+            }
+            .onChange(of: text) { _, new in
+                guard typing else { return }
+                if new.isEmpty {
+                    value = before
+                } else if let number = Double(new.replacingOccurrences(of: ",", with: ".")), number >= 0 {
+                    value = min(number, 99_999)
+                }
+            }
+            .onChange(of: value) { _, new in
+                guard !typing else { return }
+                before = new
+                text = show(new)
+            }
     }
 }
 
@@ -101,6 +159,7 @@ struct ProgressLine: View {
             .overlay { Capsule().strokeBorder(theme.outline, lineWidth: outlineWidth) }
         }
         .frame(height: 12)
+        .animation(.spring(duration: 0.7, bounce: 0.25), value: value)
     }
 }
 
@@ -190,8 +249,7 @@ struct NumberRow: View {
         HStack {
             Text(title).font(.headline)
             Spacer()
-            TextField("0", value: $value, format: .number)
-                .keyboardType(.numberPad)
+            NumberField(value: $value)
                 .multilineTextAlignment(.trailing)
                 .font(.headline)
                 .frame(width: 90)

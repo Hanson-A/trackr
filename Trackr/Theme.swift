@@ -30,6 +30,9 @@ struct Theme {
     var macros: [Color]
     var isDark: Bool
 
+    /// Text that should stand out. Lemon on a light page can't be read, so light themes use ink.
+    var accentText: Color { isDark ? action : ink }
+
     static func of(_ id: ThemeID) -> Theme {
         switch id {
         case .lemon: return lemon

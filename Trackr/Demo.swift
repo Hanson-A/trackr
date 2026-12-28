@@ -32,20 +32,23 @@ enum Demo {
             FoodEntry(name: "Apple", kind: .fruit, calories: 95, carbs: 25)
         ]
         d.water[today] = 5
-        let push = WorkoutRoutine(name: "Push day", exercises: [Exercise(name: "Bench press"), Exercise(name: "Overhead press")],
+        let push = WorkoutRoutine(name: "Full Body", exercises: ["Chest Press (Machine)", "Seated Shoulder Press (Machine)",
+                                  "Preacher Curl (Machine)", "Leg Press (Machine)"].map { Exercise(name: $0, sets: 2, rest: 0) },
                                   weekdays: everyDay, minutes: 1435)
-        d.routines = [push, WorkoutRoutine(name: "Pull day", exercises: [Exercise(name: "Barbell row")])]
+        d.routines = [push, WorkoutRoutine(name: "Pull day", exercises: [Exercise(name: "Lat Pulldown (Cable)"), Exercise(name: "Seated Row (Cable)")])]
         for (back, length) in [(6, 52), (4, 48), (2, 61)] {
             let start = Date().addingTimeInterval(Double(-back * 86400))
-            d.workouts.append(WorkoutLog(routineID: push.id, name: "Push day", start: start,
+            d.workouts.append(WorkoutLog(routineID: push.id, name: "Full Body", start: start,
                                          end: start.addingTimeInterval(Double(length * 60)), exercises: [
-                ExerciseLog(name: "Bench press", sets: [SetLog(weight: 145, reps: 8, done: true), SetLog(weight: 150, reps: 7, done: true)])
+                ExerciseLog(name: "Chest Press (Machine)", sets: [SetLog(weight: 130, reps: 12, done: true), SetLog(weight: 130, reps: 8, done: true)]),
+                ExerciseLog(name: "Seated Shoulder Press (Machine)", sets: [SetLog(weight: 80, reps: 12, done: true), SetLog(weight: 80, reps: 8, done: true)])
             ]))
         }
         if UserDefaults.standard.string(forKey: "sheet") == "train" {
-            d.activeWorkout = WorkoutLog(routineID: push.id, name: "Push day", start: Date().addingTimeInterval(-1458), exercises: [
-                ExerciseLog(name: "Bench press", sets: [SetLog(weight: 150, reps: 8, done: true), SetLog(weight: 152.5, reps: 7)]),
-                ExerciseLog(name: "Overhead press", sets: [SetLog(weight: 40, reps: 10), SetLog(weight: 40, reps: 9)])
+            d.activeWorkout = WorkoutLog(routineID: push.id, name: "Full Body", start: Date().addingTimeInterval(-1458), exercises: [
+                ExerciseLog(name: "Chest Press (Machine)", sets: [SetLog(weight: 130, reps: 12, done: true), SetLog(weight: 130, reps: 8)], rest: 0),
+                ExerciseLog(name: "Seated Shoulder Press (Machine)", sets: [SetLog(weight: 80, reps: 12), SetLog(weight: 80, reps: 8)], rest: 90),
+                ExerciseLog(name: "Preacher Curl (Machine)", sets: [SetLog()])
             ])
         }
         return d

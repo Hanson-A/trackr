@@ -1,9 +1,13 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct YouView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
     @State private var erasing = false
+    @State private var opening = false
+    @State private var opened: AppData? = nil
+    @State private var unreadable = false
 
     var body: some View {
         Page {
@@ -18,6 +22,17 @@ struct YouView: View {
         } message: {
             Text("This can't be undone.")
         }
+        .fileImporter(isPresented: $opening, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result else { return }
+            opened = Store.readBackup(url)
+            unreadable = opened == nil
+        }
+        .alert("Replace what's in the app with this backup?",
+               isPresented: Binding(get: { opened != nil }, set: { if !$0 { opened = nil } })) {
+            Button("Replace", role: .destructive) { if let opened { store.data = opened } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("That file isn't a Trackr backup", isPresented: $unreadable) {}
     }
 
     private var profile: some View {
@@ -149,6 +164,12 @@ struct YouView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Everything you add stays on this phone. Deleting the app deletes it too.")
                 .font(.footnote).foregroundStyle(theme.secondary)
+            ShareLink(item: store.backup, preview: SharePreview("Trackr backup")) {
+                Label { Text("Export my data") } icon: { Icon("share", size: 18) }
+            }
+            .buttonStyle(FlatButton(quiet: true, height: 48))
+            Button("Restore a backup") { opening = true }
+                .buttonStyle(FlatButton(quiet: true, height: 48))
             Button("Erase everything", role: .destructive) { erasing = true }
                 .frame(minHeight: 44)
         }
