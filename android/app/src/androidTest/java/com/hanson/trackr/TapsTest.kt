@@ -25,6 +25,8 @@ class TapsTest {
     private val tools = InstrumentationRegistry.getInstrumentation()
     private val phone = UiDevice.getInstance(tools)
     private val app = tools.targetContext
+    // The food icons never stop floating, so don't wait for the screen to be still.
+    init { androidx.test.uiautomator.Configurator.getInstance().waitForIdleTimeout = 600 }
 
     private fun open(look: String?, vararg extra: Pair<String, String>) {
         tools.runOnMainSync { if (look != null) Store.show(Demo.data(look)) }
@@ -162,11 +164,24 @@ class TapsTest {
         assertTrue(Store.data.foods(Store.today).any { it.name == "Egg white" && it.calories == 421 })
         tap(By.desc("Add")); Thread.sleep(700); tap(By.text("Fast food")); shot("chains"); tap(By.text("McDonald's")); shot("menu")
         tap(By.desc("Add Big Mac")); tap(By.text("Done, 1 added")); assertTrue(Store.data.foods(Store.today).any { it.name == "Big Mac" })
+    }
+
+    @Test fun j_mealsAndGoals() {
+        open("lemon-light"); tap(By.text("Nutrition")); tap(By.desc("Add")); Thread.sleep(1500)
         tap(By.text("Build meal")); shot("meal-empty"); tap(By.text("Add food")); search("white bread"); tap(By.desc("Add White bread")); tap(By.text("Done, 1 added")); shot("meal-built")
         reach(By.textStartsWith("Add meal, ")).click(); Thread.sleep(1300)
         tap(By.text("Quick add")); type("What did you have?", "Soup"); hideKeyboard(); tap(By.desc("Calories")); phone.executeShellCommand("input text 210"); Thread.sleep(700); hideKeyboard(); shot("quick")
         reach(By.text("Add food")).click(); Thread.sleep(1300); assertTrue(Store.data.foods(Store.today).any { it.name == "Soup" && it.calories == 210 })
         tap(By.desc("Close")); shot("nutrition-full"); reach(By.text("Work out my goals")); shot("diary"); tap(By.text("Work out my goals")); shot("goals")
+    }
+
+    /** Needs the internet: a real barcode and a brand search. */
+    @Test fun k_online() {
+        open("lemon-light"); tap(By.text("Nutrition")); tap(By.desc("Add")); Thread.sleep(1500)
+        tap(By.text("Scan")); shot("scan"); type("Barcode number", "3017620422003"); hideKeyboard(); tap(By.text("Look it up")); Thread.sleep(6000); shot("barcode")
+        find(By.textContains("Nutella")); reach(By.text("Add")).click(); Thread.sleep(1500)
+        assertTrue(Store.data.foods(Store.today).any { "Nutella" in it.name })
+        search("oreo"); reach(By.text("Search brands online")).click(); Thread.sleep(9000); shot("brands")
     }
 
     /** Plans food for tomorrow and today, then ticks, unticks, replaces and removes it. */
