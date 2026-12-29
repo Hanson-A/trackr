@@ -171,7 +171,17 @@ struct ItemSheet: View {
         SheetFrame(title: exists ? "Edit task" : "New task", saveLabel: exists ? "Save" : "Add task",
                    canSave: !trimmed(item.title).isEmpty && new?.weekdays.isEmpty != true,
                    save: save, delete: exists ? { store.data.items.removeAll { $0.id == item.id } } : nil) {
-            Field(title: "Name", prompt: "Finish the lab report", text: $item.title)
+            VStack(alignment: .leading, spacing: 10) {
+                Field(title: "Name", prompt: "Finish the lab report", text: $item.title)
+                if !exists {
+                    KnownRow(text: item.title) { old in
+                        item.title = old.title
+                        item.note = old.note
+                        item.minutes = old.minutes
+                        item.priority = old.priority
+                    }
+                }
+            }
             Field(title: "Note (optional)", prompt: "Bring the textbook", text: $item.note)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Priority").font(.headline)
@@ -199,6 +209,7 @@ struct ItemSheet: View {
             store.data.items[i] = item
         } else {
             store.data.items.append(item)
+            store.data.remember(item)
         }
         if item.remind { Task { _ = await Reminders.ask(); await Reminders.refresh(store.data) } }
     }

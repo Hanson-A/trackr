@@ -36,6 +36,40 @@ struct QuickAdd: View {
     }
 }
 
+/// Tasks from before, to tap instead of typing. Holding one offers to forget it.
+struct KnownRow: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.theme) private var theme
+    var text: String
+    var without: [String] = []
+    var pick: (KnownTask) -> Void
+
+    var body: some View {
+        let known = store.data.suggestions(for: text, without: without)
+        if !known.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Added before").font(.footnote).foregroundStyle(theme.secondary)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(known) { task in
+                            Button { withAnimation(.snappy) { pick(task) } } label: {
+                                Text(task.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                                    .padding(.horizontal, 14).frame(minHeight: 34)
+                                    .background(theme.quietButton, in: Capsule())
+                                    .overlay { Capsule().strokeBorder(theme.isDark ? theme.quietButton : theme.outline, lineWidth: outlineWidth) }
+                                    .frame(minHeight: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(Press(scale: 0.95))
+                            .contextMenu { Button("Forget this task", role: .destructive) { withAnimation { store.data.forgetTask(task.id) } } }
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden).scrollClipDisabled()
+            }
+        }
+    }
+}
+
 /// Opens every morning from the reminder: add what's extra today, see what the routines already hold.
 struct PlanSheet: View {
     @EnvironmentObject private var store: Store
@@ -56,6 +90,7 @@ struct PlanSheet: View {
                     withAnimation(.snappy) { store.plan(text) }
                     text = ""
                 }
+                KnownRow(text: text, without: store.rows.map(\.title)) { store.plan($0.title); text = "" }.padding(.top, 8)
                 ForEach(extra) { item in
                     line(item.title, detail: item.minutes.map(Day.time), icon: "list") { editing = item } trailing: {
                         Button { withAnimation(.snappy) { store.data.items.removeAll { $0.id == item.id } } } label: {
@@ -186,6 +221,11 @@ struct DayRoutineSheet: View {
                     Line()
                 }
                 QuickAdd(prompt: "Add a task", text: $text) { withAnimation(.snappy) { take() } }.padding(.top, 4)
+                KnownRow(text: text, without: tasks.map(\.title)) { old in
+                    tasks.append(PlanItem(title: old.title, note: old.note, day: store.today, minutes: old.minutes, priority: old.priority))
+                    text = ""
+                }
+                .padding(.top, 4)
             }
         }
         .onAppear {

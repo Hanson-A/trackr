@@ -38,6 +38,8 @@ enum Demo {
             PlanItem(title: "Read 20 pages", isRoutine: true, weekdays: everyDay, minutes: 1439, routine: evening.id),
             PlanItem(title: "Call the bank", day: Day.add(-1, to: today))
         ]
+        for item in d.items { d.remember(item) }
+        for title in ["Get groceries", "Water the plants", "Get groceries"] { d.remember(PlanItem(title: title, day: Day.add(-3, to: today), minutes: 1080)) }
         let med = Medicine(name: "Medicine name", dose: "1 capsule", times: [485, 1438])
         d.medicines = [med]
         d.done[today] = [d.items[0].id.uuidString: Date(), d.items[1].id.uuidString: Date(),

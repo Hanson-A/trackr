@@ -99,7 +99,13 @@ final class Store: ObservableObject {
     func plan(_ title: String) {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
-        data.items.append(PlanItem(title: title, day: today))
+        // Typed the same as before: it keeps the time, note and priority it had.
+        let old = data.knownTasks?.first { $0.id == KnownTask.key(title) }
+        let item = PlanItem(title: title, note: old?.note ?? "", day: today, minutes: old?.minutes, priority: old?.priority)
+        var new = data
+        new.items.append(item)
+        new.remember(item)
+        data = new
     }
 
     /// Saves a routine and its tasks in one go.
@@ -110,7 +116,7 @@ final class Store: ObservableObject {
         new.items.removeAll { $0.routine == routine.id && !kept.contains($0.id) }
         for var task in tasks {
             task.routine = routine.id
-            if let i = new.items.firstIndex(where: { $0.id == task.id }) { new.items[i] = task } else { new.items.append(task) }
+            if let i = new.items.firstIndex(where: { $0.id == task.id }) { new.items[i] = task } else { new.items.append(task); new.remember(task) }
         }
         data = new
     }

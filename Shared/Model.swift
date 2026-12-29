@@ -19,6 +19,19 @@ struct PlanItem: Identifiable, Codable, Equatable {
     var routine: UUID?
 }
 
+/// A task you've added before, so it can go on another day without typing it again.
+struct KnownTask: Identifiable, Codable, Equatable {
+    var id: String { Self.key(title) }
+    var title: String
+    var note = ""
+    var minutes: Int?
+    var priority: Priority?
+    var uses = 1
+    var last: String
+
+    static func key(_ title: String) -> String { title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+}
+
 /// A set of tasks that comes back on the days you pick.
 struct DayRoutine: Identifiable, Codable, Equatable {
     var id = UUID()
@@ -420,6 +433,8 @@ struct BodyInfo: Codable, Equatable {
 struct AppData: Codable, Equatable {
     var items: [PlanItem] = []
     var dayRoutines: [DayRoutine] = []
+    /// Nil in files from before 0.7.
+    var knownTasks: [KnownTask]?
     var medicines: [Medicine] = []
     var foods: [FoodEntry] = []
     var routines: [WorkoutRoutine] = []
@@ -475,6 +490,8 @@ extension AppData {
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) throws { value = try c.decodeIfPresent(T.self, forKey: key) ?? value }
         try read(.items, &items); try read(.dayRoutines, &dayRoutines); try read(.medicines, &medicines); try read(.foods, &foods); try read(.routines, &routines)
         groupOldRoutines()
+        knownTasks = try c.decodeIfPresent([KnownTask].self, forKey: .knownTasks)
+        if knownTasks == nil { for item in items.sorted(by: { $0.day < $1.day }) { remember(item) } }
         folders = try c.decodeIfPresent([String].self, forKey: .folders)
         try read(.workouts, &workouts)
         activeWorkout = try c.decodeIfPresent(WorkoutLog.self, forKey: .activeWorkout)
@@ -514,6 +531,33 @@ extension AppData {
     func routine(of item: PlanItem) -> DayRoutine? { item.routine.flatMap { id in dayRoutines.first { $0.id == id } } }
     func tasks(in routine: UUID) -> [PlanItem] {
         items.filter { $0.routine == routine }.sorted { ($0.minutes ?? 9999, $0.title) < ($1.minutes ?? 9999, $1.title) }
+    }
+
+    mutating func remember(_ item: PlanItem) {
+        let key = KnownTask.key(item.title)
+        guard !key.isEmpty else { return }
+        var all = knownTasks ?? []
+        let old = all.first { $0.id == key }
+        all.removeAll { $0.id == key }
+        all.append(KnownTask(title: item.title, note: item.note, minutes: item.minutes, priority: item.priority,
+                             uses: (old?.uses ?? 0) + 1, last: item.day))
+        // Newest at the end, so the oldest go first when it's full.
+        knownTasks = Array(all.suffix(300))
+    }
+
+    mutating func forgetTask(_ id: String) { knownTasks?.removeAll { $0.id == id } }
+
+    /// Tasks from before that fit what's typed, the ones you use most first. Leaves out `titles`.
+    func suggestions(for text: String, without titles: [String] = [], limit: Int = 12) -> [KnownTask] {
+        let typed = KnownTask.key(text), skip = Set(titles.map(KnownTask.key))
+        let found = (knownTasks ?? []).enumerated().filter { _, task in
+            !skip.contains(task.id) && task.id != typed && (typed.isEmpty || task.id.contains(typed))
+        }
+        return found.sorted { a, b in
+            let first = typed.isEmpty || a.element.id.hasPrefix(typed) == b.element.id.hasPrefix(typed)
+            return first ? (a.element.uses, a.offset) > (b.element.uses, b.offset) : a.element.id.hasPrefix(typed)
+        }
+        .prefix(limit).map(\.element)
     }
 
     /// One-off tasks from the last two weeks that never got done. They don't move to today by themselves.
