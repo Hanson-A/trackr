@@ -163,11 +163,14 @@ struct BottomBar: View {
             GlassTabs(tab: $tab, tabs: tabs, tint: UIColor(theme.accentText))
                 .frame(height: 83)
             Button(action: add) {
-                Icon("plus", size: 26)
+                Icon("plus", size: 22)
                     .foregroundStyle(theme.onAction)
-                    .frame(width: 62, height: 62)
+                    .frame(width: 50, height: 50)
                     .background(theme.action, in: Circle())
                     .overlay { Circle().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
+                    // Centred on the glass beside it.
+                    .frame(height: 62)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(Press())
             .accessibilityLabel("Add")
@@ -194,11 +197,18 @@ struct GlassTabs: UIViewRepresentable {
         if context.coordinator.shown != tabs {
             context.coordinator.shown = tabs
             bar.items = tabs.enumerated().map { i, item in
-                UITabBarItem(title: item.label, image: UIImage(named: "icon-" + item.icon), tag: i)
+                UITabBarItem(title: item.label, image: Self.icon(item.icon), tag: i)
             }
         }
         bar.tintColor = tint
         if let i = tabs.firstIndex(of: tab), bar.selectedItem !== bar.items?[i] { bar.selectedItem = bar.items?[i] }
+    }
+
+    /// The tab bar draws pictures at their own size, so they're redrawn bigger from the vector.
+    private static func icon(_ name: String) -> UIImage? {
+        guard let image = UIImage(named: "icon-" + name) else { return nil }
+        let size = CGSize(width: 30, height: 30)
+        return UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }.withRenderingMode(.alwaysTemplate)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITabBar, context: Context) -> CGSize? {
