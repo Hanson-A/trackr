@@ -64,13 +64,17 @@ final class FoodList: @unchecked Sendable {
 
     /// Drops words from the front, usually a brand, until something fits.
     func searchLoosely(_ text: String) -> [FoodItem] {
-        var words = text.split(separator: " ")
+        let all = search(text)
+        guard all.isEmpty else { return all }
+        var words = text.split(separator: " ").dropFirst(), next: [FoodItem] = []
         while !words.isEmpty {
+            // An everyday food is a safer guess than a long name that happens to have the same words.
             let found = search(words.joined(separator: " "))
-            if !found.isEmpty { return found }
-            words.removeFirst()
+            if found.first?.isCommon == true { return found }
+            if next.isEmpty { next = found }
+            words = words.dropFirst()
         }
-        return []
+        return next
     }
 }
 
@@ -258,7 +262,9 @@ enum MealReader {
 
     static func part(_ name: String, quantity: Double, unit rawUnit: String, mine: [FoodItem]) -> Part {
         let unit = units[rawUnit] ?? rawUnit
-        guard let food = match(name, mine: mine) else { return Part(text: name, amount: quantity) }
+        guard var food = match(name, mine: mine) else { return Part(text: name, amount: quantity) }
+        // "a large double double"
+        if let sized = FastFood.shared.sizes(of: food).first(where: { $0.usual.label.lowercased() == unit }) { food = sized }
         let (portion, amount) = size(food, quantity, unit)
         return Part(text: name, food: food, portion: portion, amount: amount)
     }
@@ -266,6 +272,7 @@ enum MealReader {
     /// Your own foods first, then the built-in list. Extra words are dropped until something fits.
     static func match(_ name: String, mine: [FoodItem]) -> FoodItem? {
         var words = FoodList.words(name)
+        if words == ["coke"] || words == ["pepsi"] || words == ["pop"] { words = ["cola"] }
         while !words.isEmpty {
             let own = mine.compactMap { item in FoodList.score(words, FoodList.words(item.name), common: true).map { (item, $0) } }
             if let best = own.min(by: { $0.1 < $1.1 }) { return best.0 }
