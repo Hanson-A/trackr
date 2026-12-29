@@ -197,6 +197,16 @@ struct Portion: Codable, Equatable, Hashable {
     }
 }
 
+/// Always eight drops. What each one holds comes from the goal.
+enum Water {
+    static let drops = 8
+
+    /// "750 ml", "1.25 L"
+    static func text(_ ml: Double) -> String {
+        ml < 999.5 ? "\(Int(ml.rounded())) ml" : "\((ml / 1000).formatted(.number.precision(.fractionLength(0...2)))) L"
+    }
+}
+
 /// Amounts the way a recipe writes them: 3⅓ instead of 3.33.
 enum Amount {
     static let parts: [(value: Double, text: String)] = [(0.25, "¼"), (1.0 / 3, "⅓"), (0.5, "½"), (2.0 / 3, "⅔"), (0.75, "¾")]
@@ -311,7 +321,11 @@ struct AppSettings: Codable, Equatable {
     var proteinGoal = 140
     var carbsGoal = 240
     var fatGoal = 75
+    /// Cups of 250 ml, from before the goal was in millilitres. Only read to move old files over.
     var waterGoal = 8
+    /// Millilitres a day, shared out over eight drops. Nil in files from before 0.6.
+    var waterMl: Int?
+    var waterTarget: Int { waterMl ?? waterGoal * 250 }
     var stepGoal = 8000
     var restSeconds = 90
     /// Adds an estimate of what steps and workouts burn to the calorie goal.
@@ -402,8 +416,10 @@ struct AppData: Codable, Equatable {
     var done: [String: [String: Date]] = [:]
     /// day -> row key -> new time after tapping Later
     var moved: [String: [String: Int]] = [:]
-    /// day -> cups
+    /// day -> full drops, out of eight
     var water: [String: Int] = [:]
+    /// day -> millilitres in one drop, so changing the goal doesn't rewrite older days
+    var waterDrop: [String: Double] = [:]
     var settings = AppSettings()
     var savedFoods: [FoodItem] = []
     var savedMeals: [SavedMeal] = []
@@ -428,7 +444,7 @@ extension AppSettings {
         try read(.showWorkouts, &showWorkouts); try read(.showFocus, &showFocus)
         try read(.calorieGoal, &calorieGoal); try read(.proteinGoal, &proteinGoal)
         try read(.carbsGoal, &carbsGoal); try read(.fatGoal, &fatGoal)
-        try read(.waterGoal, &waterGoal); try read(.stepGoal, &stepGoal); try read(.restSeconds, &restSeconds)
+        try read(.waterGoal, &waterGoal); waterMl = try c.decodeIfPresent(Int.self, forKey: .waterMl); try read(.stepGoal, &stepGoal); try read(.restSeconds, &restSeconds)
         try read(.addBurned, &addBurned); try read(.weightInKg, &weightInKg)
         goalWeight = try c.decodeIfPresent(Double.self, forKey: .goalWeight)
         try read(.foodReminders, &foodReminders); try read(.focus, &focus); try read(.body, &body)
@@ -447,6 +463,15 @@ extension AppData {
         try read(.workouts, &workouts)
         activeWorkout = try c.decodeIfPresent(WorkoutLog.self, forKey: .activeWorkout)
         try read(.done, &done); try read(.moved, &moved); try read(.water, &water); try read(.settings, &settings)
+        try read(.waterDrop, &waterDrop)
+        if settings.waterMl == nil {
+            let goal = max(1, settings.waterGoal)
+            settings.waterMl = goal * 250
+            for (day, cups) in water {
+                water[day] = min(Water.drops, Int((Double(cups * Water.drops) / Double(goal)).rounded()))
+                waterDrop[day] = Double(goal * 250) / Double(Water.drops)
+            }
+        }
         try read(.savedFoods, &savedFoods); try read(.savedMeals, &savedMeals); try read(.weights, &weights); try read(.steps, &steps)
         focus = try c.decodeIfPresent(FocusSession.self, forKey: .focus)
         try read(.focusLog, &focusLog)

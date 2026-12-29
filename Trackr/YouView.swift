@@ -140,8 +140,8 @@ struct YouView: View {
                 Line()
             }
             if store.settings.showWater {
-                Stepper(value: $store.data.settings.waterGoal, in: 1...12) {
-                    row("Water", "\(store.settings.waterGoal) cups")
+                Stepper(value: Binding(get: { store.settings.waterTarget }, set: { store.data.settings.waterMl = $0 }), in: 1000...5000, step: 200) {
+                    row("Water", Water.text(Double(store.settings.waterTarget)))
                 }
                 .frame(minHeight: 48)
                 Line()

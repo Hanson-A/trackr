@@ -47,6 +47,7 @@ final class Taps: XCTestCase {
         app.buttons["Cup 8, empty"].tap()
         sleep(2)
         XCTAssertTrue(app.buttons["Cup 8, full"].exists)
+        XCTAssertEqual(app.buttons["Cup 8, full"].value as? String, "2 L")
         XCTAssertFalse(app.buttons["Not taken yet"].exists)
         shot("nutrition-ticked")
     }

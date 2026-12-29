@@ -83,8 +83,9 @@ final class HealthSync: ObservableObject {
         }
         for (day, cups) in data.water where day >= from && cups > 0 {
             let key = "water-\(day)"
-            out[key] = Item(says: "\(cups)", types: [HKQuantityType(.dietaryWater)],
-                            samples: [sample(.dietaryWater, .literUnit(with: .milli), Double(cups) * 250, key, moment(day, 12 * 60))])
+            let ml = (Double(cups) * (day == Day.key(now) ? Double(data.settings.waterTarget) / Double(Water.drops) : data.waterDrop[day] ?? 250)).rounded()
+            out[key] = Item(says: "\(ml)", types: [HKQuantityType(.dietaryWater)],
+                            samples: [sample(.dietaryWater, .literUnit(with: .milli), ml, key, moment(day, 12 * 60))])
         }
         for weight in data.weights where weight.day >= from && weight.fromHealth != true {
             let key = "weight-\(weight.day)"

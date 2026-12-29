@@ -291,17 +291,24 @@ struct NutritionView: View {
     // MARK: Water
 
     private var water: some View {
-        let count = min(12, max(store.settings.waterGoal, 1))
+        let count = Water.drops, size = store.dropSize(on: day)
         return HStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { i in
                 Button { tapCup(i, of: count) } label: {
                     // Several at once fill one after the other.
-                    Drop(full: i < store.cups(on: day), delay: Double(max(0, i - cupsBefore)) * 0.07, wave: goalHits, place: i)
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                    VStack(spacing: 4) {
+                        Drop(full: i < store.cups(on: day), delay: Double(max(0, i - cupsBefore)) * 0.07, wave: goalHits, place: i)
+                        // Adds up from left to right, so the last full drop says how much you've had.
+                        Text(Water.text(Double(i + 1) * size)).font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(i < store.cups(on: day) ? theme.ink : theme.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                        .frame(maxWidth: .infinity, minHeight: 52)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(Press(scale: 0.8))
                 .accessibilityLabel("Cup \(i + 1), \(i < store.cups(on: day) ? "full" : "empty")")
+                .accessibilityValue(Water.text(Double(i + 1) * size))
             }
         }
     }
