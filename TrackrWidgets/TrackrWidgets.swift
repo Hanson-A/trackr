@@ -192,15 +192,14 @@ struct FocusWidget: Widget {
 struct FocusActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusAttributes.self) { context in
-            let theme = Theme.of(context.state.theme)
+            let theme = Theme.of(context.state.look)
             FocusLockView(state: context.state, stale: context.isStale)
                 .activityBackgroundTint(theme.background)
                 .activitySystemActionForegroundColor(theme.ink)
                 .widgetURL(URL(string: "trackr://focus"))
         } dynamicIsland: { context in
-            let theme = Theme.of(context.state.theme)
-            // The island is always black, so light themes borrow the dark theme's colours there.
-            let look = theme.isDark ? theme : Theme.dark
+            // The island is always black, so it uses the dark side of the theme.
+            let look = Theme.of(Look(theme: context.state.look.theme, dark: true))
             let now = context.state.shown(stale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {

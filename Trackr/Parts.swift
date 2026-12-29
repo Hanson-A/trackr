@@ -45,7 +45,7 @@ struct FlatToggle: ToggleStyle {
             .overlay { Capsule().strokeBorder(on ? theme.actionOutline : theme.outline, lineWidth: outlineWidth) }
             .overlay(alignment: on ? .trailing : .leading) {
                 Circle()
-                    .fill(on ? theme.knob : (theme.isDark ? theme.outline : theme.flat ? .white : theme.surface))
+                    .fill(on ? theme.knob : (theme.flat ? .white : theme.isDark ? theme.outline : theme.surface))
                     .overlay { Circle().strokeBorder(theme.isDark ? Color.clear : theme.outline, lineWidth: outlineWidth) }
                     .frame(width: 19, height: 19)
                     .padding(3.5)

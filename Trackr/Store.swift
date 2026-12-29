@@ -68,7 +68,7 @@ final class Store: ObservableObject {
         return try? JSONDecoder().decode(AppData.self, from: raw)
     }
 
-    var theme: Theme { Theme.of(data.settings.theme) }
+    var theme: Theme { Theme.of(data.settings.look) }
     var settings: AppSettings { data.settings }
     var today: String { Day.key(now) }
 

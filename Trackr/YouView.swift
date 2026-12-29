@@ -87,6 +87,8 @@ struct YouView: View {
     private var colours: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle(title: "Colours")
+            Choices(options: [(false, "Light"), (true, "Dark")], value: $store.data.settings.dark)
+                .padding(.bottom, 6)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 20) {
                 ForEach(ThemeID.allCases) { id in swatch(id) }
             }
@@ -95,19 +97,15 @@ struct YouView: View {
 
     private func swatch(_ id: ThemeID) -> some View {
         let on = store.settings.theme == id
-        let pair: (Color, Color)
-        switch id {
-        case .lemon: pair = (Theme.lemon.action, Theme.lemon.card)
-        case .mono, .plain: pair = (.white, Theme.mono.ink)
-        case .dark: pair = (Theme.dark.background, Theme.dark.action)
-        case .ember: pair = (Theme.ember.background, Theme.ember.action)
-        case .cobalt, .sunset, .mint, .signal: pair = (Theme.of(id).hero, Theme.of(id).action)
-        }
+        let look = Theme.of(Look(theme: id, dark: store.settings.dark))
+        // The two colours that make the theme what it is.
+        let pair = look.flat ? (look.notTaken, look.action) : look.hero != look.card ? (look.hero, look.action)
+            : id == .lemon && !look.isDark ? (look.action, look.card) : (look.background, look.action)
         return Button { withAnimation { store.data.settings.theme = id } } label: {
             VStack(spacing: 8) {
                 ZStack(alignment: .topLeading) {
-                    dot(pair.0)
-                    dot(pair.1).offset(x: 15, y: 15)
+                    dot(pair.0, lined: !look.flat)
+                    dot(pair.1, lined: !look.flat).offset(x: 15, y: 15)
                 }
                 .frame(width: 44, height: 44, alignment: .topLeading)
                 Text(id.label)
@@ -120,9 +118,9 @@ struct YouView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func dot(_ color: Color) -> some View {
+    private func dot(_ color: Color, lined: Bool) -> some View {
         Circle().fill(color)
-            .overlay { Circle().strokeBorder(theme.ink, lineWidth: outlineWidth) }
+            .overlay { Circle().strokeBorder(lined ? theme.ink : .clear, lineWidth: outlineWidth) }
             .frame(width: 29, height: 29)
     }
 

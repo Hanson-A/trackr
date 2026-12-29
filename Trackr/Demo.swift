@@ -27,7 +27,10 @@ enum Demo {
         let morning = DayRoutine(name: "Morning"), evening = DayRoutine(name: "Evening")
         d.dayRoutines = [morning, evening, DayRoutine(name: "Clean up", weekdays: [1, 4])]
         d.settings.name = "Hanson"
-        d.settings.theme = ThemeID(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .lemon
+        // "ember" is light, "ember-dark" is dark.
+        let look = (UserDefaults.standard.string(forKey: "theme") ?? "").split(separator: "-")
+        d.settings.theme = look.first.flatMap { ThemeID(rawValue: String($0)) } ?? .lemon
+        d.settings.dark = look.last == "dark"
         d.items = [
             PlanItem(title: "Make the bed", minutes: 1, routine: morning.id),
             PlanItem(title: "Reply to emails", minutes: 2),

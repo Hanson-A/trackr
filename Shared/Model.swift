@@ -334,6 +334,8 @@ struct WorkoutLog: Identifiable, Codable, Equatable {
 struct AppSettings: Codable, Equatable {
     var name = ""
     var theme = ThemeID.lemon
+    var dark = false
+    var look: Look { Look(theme: theme, dark: dark) }
     var showNutrition = true
     var showMedicine = true
     var showWater = true
@@ -467,7 +469,12 @@ extension AppSettings {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) throws { value = try c.decodeIfPresent(T.self, forKey: key) ?? value }
         try read(.name, &name)
-        theme = (try? c.decodeIfPresent(ThemeID.self, forKey: .theme)) ?? theme
+        if let name = try c.decodeIfPresent(String.self, forKey: .theme) {
+            // Before 0.8, "dark" was lemon on black, and the brighter themes only came dark.
+            theme = name == "dark" ? .lemon : ThemeID(rawValue: name) ?? theme
+            dark = ["dark", "ember", "cobalt", "sunset", "mint", "signal"].contains(name)
+        }
+        try read(.dark, &dark)
         try read(.showNutrition, &showNutrition); try read(.showMedicine, &showMedicine)
         try read(.showWater, &showWater); try read(.showSteps, &showSteps)
         try read(.showWorkouts, &showWorkouts); try read(.showFocus, &showFocus)

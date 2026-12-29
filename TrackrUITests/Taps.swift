@@ -53,7 +53,7 @@ final class Taps: XCTestCase {
     }
 
     func test3Workout() {
-        open("-sheet", "train", "-theme", "dark")
+        open("-sheet", "train", "-theme", "lemon-dark")
         shot("train-dark")
         let weight = app.textFields["Weight, set 1"].firstMatch
         XCTAssertEqual(weight.value as? String, "130")
@@ -118,7 +118,7 @@ final class Taps: XCTestCase {
             XCTAssertTrue(app.buttons["Medicine"].exists)
             if tab == "workouts" { shot("plus-workouts") }
         }
-        open("-tab", "workouts", "-theme", "dark")
+        open("-tab", "workouts", "-theme", "lemon-dark")
         app.buttons["Explore"].tap()
         sleep(2)
         shot("library-dark")
@@ -148,10 +148,10 @@ final class Taps: XCTestCase {
     }
 
     func test6Themes() {
-        open("-tab", "workouts", "-theme", "dark"); shot("workouts-dark")
+        open("-tab", "workouts", "-theme", "lemon-dark"); shot("workouts-dark")
         open("-tab", "workouts", "-theme", "mono"); shot("workouts-mono")
         open("-sheet", "train"); shot("train-lemon")
-        open("-tab", "nutrition", "-theme", "dark"); shot("nutrition-dark")
+        open("-tab", "nutrition", "-theme", "lemon-dark"); shot("nutrition-dark")
     }
 
     func testAFoodSearch() {
@@ -470,6 +470,32 @@ final class Taps: XCTestCase {
         XCTAssertTrue(app.staticTexts["Stretch"].exists)
     }
 
+    /// Every theme, light and dark, and the switch between them.
+    func testNLooks() {
+        for id in ["lemon", "ember", "cobalt", "sunset", "mint", "signal", "mono", "plain"] {
+            for side in ["light", "dark"] {
+                open("-tab", "today", "-theme", id + "-" + side); shot("look-\(id)-\(side)")
+                app.tabBars.buttons["Nutrition"].tap()
+                sleep(2)
+                shot("food-\(id)-\(side)")
+            }
+        }
+        open("-tab", "you", "-theme", "plain-light")
+        app.swipeUp()
+        sleep(1)
+        shot("switch-1")
+        app.buttons["Dark"].firstMatch.tap()
+        sleep(1)
+        shot("switch-2")
+        XCTAssertTrue(app.buttons["Dark"].firstMatch.isSelected)
+        for tab in ["focus", "workouts", "you"] { open("-tab", tab, "-theme", "plain-dark"); shot("pd-" + tab) }
+        open("-sheet", "train", "-theme", "plain-dark"); shot("pd-train")
+        open("-theme", "plain-dark")
+        app.buttons["Add"].firstMatch.tap()
+        sleep(1)
+        shot("pd-task")
+    }
+
     func testMPlain() {
         for tab in ["nutrition", "focus", "workouts", "you"] { open("-tab", tab, "-theme", "plain"); shot("plain-" + tab) }
         app.swipeUp()
@@ -484,14 +510,14 @@ final class Taps: XCTestCase {
     }
 
     func testEWidgetsAndThemes() {
-        for theme in ["plain", "lemon", "dark", "ember"] { open("-sheet", "widgets", "-theme", theme); shot("widgets-" + theme) }
+        for theme in ["plain-dark", "lemon-dark", "cobalt"] { open("-sheet", "widgets", "-theme", theme); shot("widgets-" + theme) }
         app.swipeUp()
         for theme in ["ember", "cobalt"] {
             open("-tab", "today", "-theme", theme); shot("today-" + theme)
             open("-tab", "nutrition", "-theme", theme); shot("nutrition-" + theme)
         }
-        open("-tab", "focus", "-theme", "ember"); shot("focus-ember")
-        open("-tab", "you", "-theme", "ember")
+        open("-tab", "focus", "-theme", "ember-dark"); shot("focus-ember")
+        open("-tab", "you", "-theme", "ember-dark")
         app.swipeUp()
         sleep(1)
         shot("you-themes")

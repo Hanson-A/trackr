@@ -79,7 +79,7 @@ struct FocusAttributes: ActivityAttributes {
         var index: Int
         var end: Date
         var pausedLeft: Double?
-        var theme: ThemeID
+        var look: Look
 
         /// The phone redraws the Live Activity when a block runs out, even if the app is asleep.
         /// By then the next block has started, so that's the one to show.

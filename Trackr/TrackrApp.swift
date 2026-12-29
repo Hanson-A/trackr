@@ -102,7 +102,7 @@ struct RootView: View {
             if let to = AppTab(rawValue: url.host() ?? ""), tabs.contains(to) { adding = false; tab = to }
         }
         .onChange(of: store.planning) { _, now in if now { adding = false; training = false; tab = .today } }
-        .onChange(of: store.settings.theme) { _, _ in store.armFocus() }
+        .onChange(of: store.settings.look) { _, _ in store.armFocus() }
         .onChange(of: store.today) { old, _ in
             Task { await keepSteps(old) }
             if store.settings.showSteps { steps.start(for: store.now) }

@@ -134,7 +134,7 @@ struct FocusView: View {
 
     private func running(_ session: FocusSession) -> some View {
         let state = FocusAttributes.ContentState(title: session.title, blocks: session.blocks, index: session.index,
-                                                 end: session.end, pausedLeft: session.pausedLeft, theme: store.settings.theme)
+                                                 end: session.end, pausedLeft: session.pausedLeft, look: store.settings.look)
         return VStack(alignment: .leading, spacing: 18) {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let left = session.left(at: context.date)

@@ -42,7 +42,7 @@ extension Store {
         }
         FocusAlerts.schedule(data.focus)
         armFocus()
-        await FocusLive.shared.show(data.focus, theme: settings.theme)
+        await FocusLive.shared.show(data.focus, look: settings.look)
     }
 
     /// Catches up with the clock. Blocks that ran out while the app was asleep still count.
@@ -76,7 +76,7 @@ extension Store {
         focusTimer?.cancel()
         syncFocus()
         let session = data.focus
-        Task { await FocusLive.shared.show(session, theme: settings.theme) }
+        Task { await FocusLive.shared.show(session, look: settings.look) }
         guard let session, !session.isPaused else { return StayAwake.shared.stop() }
         if settings.focus.keepUpdated { StayAwake.shared.start() } else { StayAwake.shared.stop() }
         focusTimer = Task { [weak self] in
@@ -91,14 +91,14 @@ extension Store {
 @MainActor final class FocusLive {
     static let shared = FocusLive()
 
-    func show(_ session: FocusSession?, theme: ThemeID) async {
+    func show(_ session: FocusSession?, look: Look) async {
         let running = Activity<FocusAttributes>.activities
         guard let session else {
             for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
             return
         }
         let state = FocusAttributes.ContentState(title: session.title, blocks: session.blocks, index: session.index,
-                                                 end: session.end, pausedLeft: session.pausedLeft, theme: theme)
+                                                 end: session.end, pausedLeft: session.pausedLeft, look: look)
         let content = ActivityContent(state: state, staleDate: session.isPaused ? nil : session.end)
         if let activity = running.first(where: { $0.activityState == .active || $0.activityState == .stale }) {
             if activity.content.state != state { await activity.update(content) }

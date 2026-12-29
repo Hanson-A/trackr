@@ -29,7 +29,7 @@ struct Glance {
     init(_ data: AppData, steps: Int, now: Date) {
         hasData = true
         let day = Day.key(now)
-        theme = Theme.of(data.settings.theme)
+        theme = Theme.of(data.settings.look)
         date = now
         // Medicine and workouts count too. They're all things to do today.
         tasks = data.nextUp(on: now)
@@ -415,7 +415,7 @@ struct FocusLockView: View {
     var state: FocusAttributes.ContentState
     var stale = false
     var body: some View {
-        let theme = Theme.of(state.theme)
+        let theme = Theme.of(state.look)
         Group {
             if let now = state.shown(stale: stale) {
                 VStack(alignment: .leading, spacing: 14) {
