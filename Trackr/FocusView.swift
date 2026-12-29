@@ -38,9 +38,9 @@ struct FocusView: View {
     // MARK: Setting up
 
     private var setup: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 18) {
             dial(share: 0) {
-                Text(String(format: "%d:00", settings.focus)).font(.system(size: 52, weight: .bold)).monospacedDigit()
+                Text(String(format: "%d:00", settings.focus)).font(.system(size: 40, weight: .bold)).monospacedDigit()
                 Text(settings.rounds == 1 ? "1 block" : "\(settings.rounds) blocks").foregroundStyle(theme.secondary)
             }
             task
@@ -98,7 +98,7 @@ struct FocusView: View {
         Stepper(value: to, in: range, step: step) {
             HStack { Text(name).font(.headline); Spacer(); Text(value).font(.headline) }
         }
-        .frame(minHeight: 52)
+        .frame(minHeight: 46)
     }
 
     /// Type anything, or pick something from today.
@@ -125,7 +125,7 @@ struct FocusView: View {
             }
         }
         .padding(.leading, 18).padding(.trailing, 8)
-        .frame(minHeight: 56)
+        .frame(minHeight: 48)
         .background(theme.surface, in: RoundedRectangle(cornerRadius: 20))
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.outline, lineWidth: outlineWidth) }
     }
@@ -135,27 +135,27 @@ struct FocusView: View {
     private func running(_ session: FocusSession) -> some View {
         let state = FocusAttributes.ContentState(title: session.title, blocks: session.blocks, index: session.index,
                                                  end: session.end, pausedLeft: session.pausedLeft, theme: store.settings.theme)
-        return VStack(alignment: .leading, spacing: 24) {
+        return VStack(alignment: .leading, spacing: 18) {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let left = session.left(at: context.date)
                 let whole = Int(left.rounded(.up))
                 dial(share: 1 - left / Double(max(1, session.block.seconds))) {
                     Text(session.isPaused ? "Paused" : session.block.label).font(.headline).foregroundStyle(theme.secondary)
-                    Text(String(format: "%d:%02d", whole / 60, whole % 60)).font(.system(size: 52, weight: .bold)).monospacedDigit()
+                    Text(String(format: "%d:%02d", whole / 60, whole % 60)).font(.system(size: 40, weight: .bold)).monospacedDigit()
                         .contentTransition(.numericText(countsDown: true)).animation(.snappy, value: whole)
                     Text(state.leftText).foregroundStyle(theme.secondary)
                 }
             }
-            if !session.title.isEmpty { Text(session.title).font(.title2.bold()).frame(maxWidth: .infinity).multilineTextAlignment(.center) }
+            if !session.title.isEmpty { Text(session.title).font(.title3.bold()).frame(maxWidth: .infinity).multilineTextAlignment(.center) }
             HStack(spacing: 10) {
                 Button { command(.toggle) } label: {
                     Label { Text(session.isPaused ? "Resume" : "Pause") } icon: { Icon(session.isPaused ? "play" : "pause", size: 20) }
                 }
                 .buttonStyle(FlatButton())
                 Button { command(.skip) } label: { Icon("skip", size: 22) }
-                    .buttonStyle(FlatButton(quiet: true)).frame(width: 74).accessibilityLabel("Skip this block")
+                    .buttonStyle(FlatButton(quiet: true)).frame(width: 62).accessibilityLabel("Skip this block")
                 Button { command(.end) } label: { Icon("stop", size: 22) }
-                    .buttonStyle(FlatButton(quiet: true)).frame(width: 74).accessibilityLabel("End session")
+                    .buttonStyle(FlatButton(quiet: true)).frame(width: 62).accessibilityLabel("End session")
             }
             timeline(session.blocks, starts: session.starts(at: store.now), current: session.index)
         }
@@ -170,7 +170,7 @@ struct FocusView: View {
         let row = store.rows.first { if case .item(let id) = $0.source { return id == session.item && !$0.isDone } else { return false } }
         return Card {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Session done").font(.system(size: 34, weight: .bold))
+                Text("Session done").font(.system(size: 26, weight: .bold))
                 Text(session.title.isEmpty ? "Nice work." : session.title)
             }
             HStack(spacing: 10) {
@@ -186,10 +186,10 @@ struct FocusView: View {
 
     private func dial<Inside: View>(share: Double, @ViewBuilder inside: () -> Inside) -> some View {
         ZStack {
-            GlanceRing(theme: theme, share: share, width: 16)
+            GlanceRing(theme: theme, share: share, width: 13)
             VStack(spacing: 2) { inside() }
         }
-        .frame(width: 236, height: 236)
+        .frame(width: 196, height: 196)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
@@ -203,7 +203,7 @@ struct FocusView: View {
     private func timeline(_ blocks: [FocusBlock], starts: [Date], current: Int?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle(title: "Time blocks", detail: starts.last.map { "Ends " + ($0.addingTimeInterval(Double(blocks.last?.seconds ?? 0))).formatted(date: .omitted, time: .shortened) })
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 ForEach(blocks.indices, id: \.self) { i in
                     let focus = blocks[i].kind == .focus
                     let past = current.map { i < $0 } ?? false
@@ -218,9 +218,9 @@ struct FocusView: View {
                     }
                     .foregroundStyle(now ? theme.onAction : theme.ink)
                     .padding(.horizontal, 16)
-                    .frame(minHeight: focus ? 58 : 38)
+                    .frame(minHeight: focus ? 48 : 32)
                     .background(now ? theme.action : focus ? (theme.isDark ? theme.card : theme.surface) : theme.background, in: shape)
-                    .overlay { shape.strokeBorder(now ? theme.actionOutline : focus && theme.isDark ? theme.card : focus ? theme.outline : theme.divider, lineWidth: outlineWidth) }
+                    .overlay { shape.strokeBorder(now ? theme.actionOutline : focus && theme.isDark ? theme.card : focus ? theme.outline : theme.flat ? .clear : theme.divider, lineWidth: outlineWidth) }
                     .opacity(past ? 0.55 : 1)
                     .accessibilityElement(children: .combine)
                 }
@@ -234,7 +234,7 @@ struct FocusView: View {
         if total > 0 {
             VStack(alignment: .leading, spacing: 12) {
                 SectionTitle(title: "Last 7 days", detail: total.asHours)
-                GlanceWeek(theme: theme, days: days, height: 84)
+                GlanceWeek(theme: theme, days: days, height: 70)
             }
         }
     }

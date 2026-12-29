@@ -49,7 +49,7 @@ struct WorkoutsView: View {
             Card {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("In progress").font(.subheadline.weight(.medium))
-                    Text(active.name).font(.system(size: 34, weight: .bold))
+                    Text(active.name).font(.system(size: 26, weight: .bold))
                     Text("\(active.doneSets) of \(active.totalSets) sets done")
                 }
                 Button { training = true } label: {
@@ -219,7 +219,7 @@ struct WorkoutsView: View {
                     Text(text).font(.footnote.weight(.medium)).padding(.top, 4)
                 }
             }
-            Button("Start routine") { begin(routine) }.buttonStyle(FlatButton(height: 48))
+            Button("Start routine") { begin(routine) }.buttonStyle(FlatButton(height: 42))
         }
         .padding(18)
         .background(theme.card, in: RoundedRectangle(cornerRadius: 28))
@@ -294,7 +294,7 @@ struct WorkoutsView: View {
                         Spacer()
                         Text("\(record.best.weight.formatted()) lb x \(record.best.reps)").font(.headline)
                     }
-                    .frame(minHeight: 64)
+                    .frame(minHeight: 54)
                     if record.id != best.last?.id { Line() }
                 }
             }
@@ -314,7 +314,7 @@ struct Tile: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 18)
-        .frame(height: 60)
+        .frame(height: 46)
         .background(theme.isDark ? theme.card : theme.surface, in: RoundedRectangle(cornerRadius: 20))
         .overlay {
             RoundedRectangle(cornerRadius: 20).strokeBorder(theme.isDark ? theme.card : theme.outline, lineWidth: outlineWidth)
@@ -395,7 +395,7 @@ struct ActiveWorkoutView: View {
                         Button { choosing = true } label: {
                             Label { Text("Add exercise") } icon: { Icon("plus", size: 18) }
                         }
-                        .buttonStyle(FlatButton(height: 50))
+                        .buttonStyle(FlatButton(height: 46))
                         Button("Discard workout", role: .destructive) { discarding = true }
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
@@ -458,7 +458,7 @@ struct ActiveWorkoutView: View {
                 BodyFigure(main: main, also: also)
                 BodyFigure(main: main, also: also, back: true)
             }
-            .frame(height: 50)
+            .frame(height: 46)
             .animation(.easeOut, value: main)
         }
         .padding(.horizontal, 20)
@@ -565,8 +565,8 @@ struct ActiveWorkoutView: View {
                 Button("Remove set", role: .destructive) { change(exercise.id) { $0.sets.removeAll { $0.id == set.id } } }
             } label: {
                 Text("\(index + 1)").font(.headline).foregroundStyle(theme.ink)
-                    .frame(width: 40, height: 40)
-                    .background(theme.isDark ? theme.card : theme.highlight, in: shape)
+                    .frame(width: 36, height: 36)
+                    .background(theme.isDark ? theme.card : theme.flat ? theme.surface : theme.highlight, in: shape)
             }
             .accessibilityLabel("Set \(index + 1), options")
             Text(last.map { "\($0.weight.formatted())lbs x \($0.reps)" } ?? "-")
@@ -587,7 +587,7 @@ struct ActiveWorkoutView: View {
         .padding(.vertical, 4)
         .background {
             // Finished sets light up across the whole row.
-            Rectangle().fill(theme.action.opacity(set.done ? (theme.isDark ? 0.16 : 0.45) : 0))
+            Rectangle().fill(theme.doneFill.opacity(set.done ? (theme.isDark ? 0.16 : theme.flat ? 0.12 : 0.45) : 0))
                 .padding(.horizontal, -20)
                 .animation(.easeOut(duration: 0.25), value: set.done)
         }
@@ -684,7 +684,7 @@ struct SetTick: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12)
         ZStack {
-            shape.fill(on ? theme.action : (theme.isDark ? theme.card : theme.surface))
+            shape.fill(on ? theme.doneFill : (theme.isDark ? theme.card : theme.surface))
             shape.strokeBorder(on ? theme.actionOutline : (theme.isDark ? theme.card : theme.outline), lineWidth: outlineWidth)
             CheckShape()
                 .stroke(theme.notTaken, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
@@ -693,7 +693,7 @@ struct SetTick: View {
                 .stroke(theme.onAction, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 .frame(width: 18, height: 15).opacity(on ? 1 : 0)
         }
-        .frame(width: 40, height: 40)
+        .frame(width: 36, height: 36)
         .hop(ticks, height: 4)
         .background { Burst(trigger: ticks, color: theme.accentText, radius: 34) }
         .animation(.spring(duration: 0.4, bounce: 0.3), value: on)
@@ -711,7 +711,7 @@ struct NumberBox: ViewModifier {
             .multilineTextAlignment(.center)
             .font(.headline)
             .foregroundStyle(faded ? theme.secondary : theme.ink)
-            .frame(width: width, height: 40)
+            .frame(width: width, height: 36)
             .background(theme.surface, in: RoundedRectangle(cornerRadius: 12))
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(theme.outline, lineWidth: outlineWidth) }
     }

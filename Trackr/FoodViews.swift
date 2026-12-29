@@ -33,7 +33,7 @@ struct Choices<T: Hashable>: View {
                     Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
                         .foregroundStyle(on ? theme.onHighlight : theme.ink)
                         .padding(.horizontal, 8)
-                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                         .background(on ? theme.highlight : theme.surface, in: Capsule())
                         .overlay { Capsule().strokeBorder(on && theme.isDark ? theme.highlight : theme.outline, lineWidth: outlineWidth) }
                         .contentShape(Capsule())
@@ -66,7 +66,7 @@ struct SearchBox: View {
             }
         }
         .padding(.leading, 18).padding(.trailing, text.isEmpty ? 18 : 6)
-        .frame(height: 52)
+        .frame(height: 46)
         .background(theme.surface, in: Capsule())
         .overlay { Capsule().strokeBorder(theme.outline, lineWidth: outlineWidth) }
     }
@@ -216,7 +216,7 @@ struct FoodPicker: View {
                             Spacer(minLength: 0)
                             Icon("right", size: 18).foregroundStyle(theme.secondary)
                         }
-                        .frame(minHeight: 64).contentShape(Rectangle())
+                        .frame(minHeight: 52).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -230,7 +230,7 @@ struct FoodPicker: View {
                 Icon(icon, size: 26)
                 Text(title).font(.footnote.weight(.medium))
             }
-            .frame(maxWidth: .infinity, minHeight: 78)
+            .frame(maxWidth: .infinity, minHeight: 62)
             .background(theme.isDark ? theme.card : theme.surface, in: RoundedRectangle(cornerRadius: 20))
             .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.isDark ? theme.card : theme.outline, lineWidth: outlineWidth) }
             .contentShape(Rectangle())
@@ -261,15 +261,15 @@ struct FoodPicker: View {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(title: "Brands", detail: "Open Food Facts")
                 if searching {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 60)
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 50)
                 } else if online.isEmpty {
                     if let note { Text(note).foregroundStyle(theme.secondary) }
-                    Button("Search brands online") { Task { await searchOnline() } }.buttonStyle(FlatButton(quiet: true, height: 48))
+                    Button("Search brands online") { Task { await searchOnline() } }.buttonStyle(FlatButton(quiet: true, height: 44))
                 } else {
                     list(online) { row($0) }
                 }
             }
-            Button("Add it by hand") { tool = .quick }.buttonStyle(FlatButton(quiet: true, height: 48))
+            Button("Add it by hand") { tool = .quick }.buttonStyle(FlatButton(quiet: true, height: 44))
         }
     }
 
@@ -286,7 +286,7 @@ struct FoodPicker: View {
             }
             if dishes.count > 4 && !allDishes {
                 Button("Show \(dishes.count - 4) more") { withAnimation { allDishes = true } }
-                    .buttonStyle(FlatButton(quiet: true, height: 48)).padding(.top, 8)
+                    .buttonStyle(FlatButton(quiet: true, height: 44)).padding(.top, 8)
             }
         }
     }
@@ -354,7 +354,7 @@ struct FoodPicker: View {
             }
             .buttonStyle(Press()).accessibilityLabel("Add \(name)")
         }
-        .frame(minHeight: 64)
+        .frame(minHeight: 52)
     }
 
     private func reopen(_ entry: FoodEntry) {
@@ -423,7 +423,7 @@ struct PortionSheet: View {
                             }
                             .foregroundStyle(theme.ink)
                             .padding(.horizontal, 18)
-                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .frame(maxWidth: .infinity, minHeight: 48)
                             .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
                             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(theme.outline, lineWidth: outlineWidth) }
                         }
@@ -432,7 +432,7 @@ struct PortionSheet: View {
                     }
                     if onSave == nil || old != nil { MealChoices(meal: $meal) }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(Int(now.kcal.rounded()), format: .number).font(.system(size: 44, weight: .bold))
+                        Text(Int(now.kcal.rounded()), format: .number).font(.system(size: 34, weight: .bold))
                             .contentTransition(.numericText(value: now.kcal))
                         Text("Cals").font(.title3).foregroundStyle(theme.secondary)
                     }
@@ -503,7 +503,7 @@ struct AmountRow: View {
                 step("minus", "Less") { amount = max(0, amount - (weighed ? 10 : 1)) }
                 NumberField(value: $amount, fractions: !weighed)
                     .multilineTextAlignment(.center).font(.title2.bold())
-                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
                     .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(theme.outline, lineWidth: outlineWidth) }
                     .accessibilityLabel("Amount")
@@ -609,10 +609,10 @@ struct BarcodeSheet: View {
                     if looking { ProgressView().frame(maxWidth: .infinity) }
                     if let note {
                         Text(note)
-                        Button("Add it by hand") { byHand = true }.buttonStyle(FlatButton(quiet: true, height: 48))
+                        Button("Add it by hand") { byHand = true }.buttonStyle(FlatButton(quiet: true, height: 44))
                     }
                     Field(title: "Or type the number", prompt: "3017620422003", text: $code).keyboardType(.numberPad)
-                    Button("Look it up") { look(code) }.buttonStyle(FlatButton(height: 50))
+                    Button("Look it up") { look(code) }.buttonStyle(FlatButton(height: 46))
                         .disabled(code.count < 6 || looking).opacity(code.count < 6 ? 0.4 : 1)
                 }
                 .padding(24)
@@ -715,7 +715,7 @@ struct DescribeSheet: View {
                         Text("Type it, or tap the mic on the keyboard and say it.").font(.footnote).foregroundStyle(theme.secondary)
                     }
                     Button(reading ? "Reading..." : "Find the foods") { read() }
-                        .buttonStyle(FlatButton(quiet: !parts.isEmpty, height: 50))
+                        .buttonStyle(FlatButton(quiet: !parts.isEmpty, height: 46))
                         .disabled(text.isEmpty || reading).opacity(text.isEmpty ? 0.4 : 1)
                     if !parts.isEmpty {
                         VStack(spacing: 0) {
@@ -794,7 +794,7 @@ struct DescribeSheet: View {
             Button { parts.removeAll { $0.id == part.id } } label: { Icon("close", size: 16).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel("Remove \(part.food?.name ?? part.text)")
         }
-        .frame(minHeight: 64)
+        .frame(minHeight: 52)
     }
 }
 
@@ -810,7 +810,7 @@ private struct ChangePart: View {
     var body: some View {
         VStack(spacing: 0) {
             PortionSheet(food: food, meal: .snacks, day: "", start: (part.portion, part.amount)) { entry in done(entry) }
-            Button("Choose a different food") { searching = true }.buttonStyle(FlatButton(quiet: true, height: 48)).padding(20)
+            Button("Choose a different food") { searching = true }.buttonStyle(FlatButton(quiet: true, height: 44)).padding(20)
         }
         .background(store.theme.background.ignoresSafeArea())
         .sheet(isPresented: $searching) {
@@ -875,16 +875,16 @@ struct MealBuilder: View {
                         }
                         .buttonStyle(.plain).accessibilityLabel("Remove \(item.name)")
                     }
-                    .frame(minHeight: 60)
+                    .frame(minHeight: 50)
                     Line()
                 }
                 Button { adding = true } label: { Label { Text("Add food") } icon: { Icon("plus", size: 18) } }
-                    .buttonStyle(FlatButton(quiet: true, height: 48)).padding(.top, 8)
+                    .buttonStyle(FlatButton(quiet: true, height: 44)).padding(.top, 8)
             }
             if !items.isEmpty { NutrientLines(n: total) }
             MealChoices(meal: Binding(get: { entry.slot }, set: { entry.meal = $0 }))
             if exists && items.count > 1 {
-                Button("Split into separate foods") { save(); store.split(id: entry.id); dismiss() }.buttonStyle(FlatButton(quiet: true, height: 48))
+                Button("Split into separate foods") { save(); store.split(id: entry.id); dismiss() }.buttonStyle(FlatButton(quiet: true, height: 44))
             }
             if !exists { Toggle("Keep in my meals", isOn: $keep).font(.headline) }
         }
@@ -954,11 +954,11 @@ struct MealEditor: View {
                         }
                         .buttonStyle(.plain).accessibilityLabel("Remove \(item.name)")
                     }
-                    .frame(minHeight: 60)
+                    .frame(minHeight: 50)
                     Line()
                 }
                 Button { adding = true } label: { Label { Text("Add food") } icon: { Icon("plus", size: 18) } }
-                    .buttonStyle(FlatButton(quiet: true, height: 48)).padding(.top, 8)
+                    .buttonStyle(FlatButton(quiet: true, height: 44)).padding(.top, 8)
             }
             VStack(alignment: .leading, spacing: 6) {
                 Stepper(value: $meal.servings, in: 1...24, step: 1) {

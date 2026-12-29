@@ -93,13 +93,22 @@ enum Reminders {
                 requests.append(make("food-\(time)", "Log your food", "Add what you've had so far today.", clock(time), true))
             }
         }
+        if data.settings.planReminder {
+            // One for each day of the week, so it can say what that day's routines already hold.
+            for weekday in 1...7 {
+                var parts = clock(data.settings.planAt)
+                parts.weekday = weekday
+                requests.append(make("plan-\(weekday)", "Plan your day", planText(data, weekday), parts, true))
+            }
+        }
         for item in data.items where item.remind {
             guard let time = item.minutes else { continue }
-            if item.isRoutine {
-                if item.weekdays.count == 7 {
+            if item.routine != nil {
+                guard let days = data.routine(of: item)?.weekdays else { continue }
+                if days.count == 7 {
                     requests.append(make("item-\(item.id)", item.title, item.note, clock(time), true))
                 } else {
-                    for weekday in item.weekdays {
+                    for weekday in days {
                         var parts = clock(time)
                         parts.weekday = weekday
                         requests.append(make("item-\(item.id)-\(weekday)", item.title, item.note, parts, true))
@@ -114,6 +123,16 @@ enum Reminders {
         }
         // iOS keeps at most 64 pending reminders. Medicine is first in the list, so it always fits.
         for request in requests.prefix(60) { try? await center.add(request) }
+    }
+
+    static func planText(_ data: AppData, _ weekday: Int) -> String {
+        let days = Set(data.dayRoutines.filter { $0.weekdays.contains(weekday) }.map(\.id))
+        let count = data.items.filter { $0.routine.map(days.contains) ?? false }.count
+        switch count {
+        case 0: return "What do you want to get done today?"
+        case 1: return "1 task from your routines today. Anything to add?"
+        default: return "\(count) tasks from your routines today. Anything to add?"
+        }
     }
 
     static func rest(after seconds: Int) {
@@ -141,5 +160,18 @@ enum Reminders {
         content.sound = .default
         return UNNotificationRequest(identifier: id, content: content,
                                      trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: repeats))
+    }
+}
+
+/// Tapping the morning reminder opens the planning screen.
+final class Notices: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = Notices()
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        if response.notification.request.identifier.hasPrefix("plan-") {
+            Task { @MainActor in Store.shared.planning = true }
+        }
+        done()
     }
 }

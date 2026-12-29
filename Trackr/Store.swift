@@ -26,6 +26,8 @@ final class Store: ObservableObject {
     @Published var focusOn: DayRow?
     /// The day open on the Nutrition screen, when it isn't today.
     @Published var foodDay: String?
+    /// The Plan your day screen, opened by the morning reminder or from Today.
+    @Published var planning = false
     var focusTimer: Task<Void, Never>?
 
     static let shared = Store()
@@ -79,6 +81,45 @@ final class Store: ObservableObject {
         var ticks = data.done[today] ?? [:]
         ticks[row.id] = row.isDone ? nil : Date()
         data.done[today] = ticks
+    }
+
+    /// Keeps what was ticked on a widget while the app was closed.
+    func takeTaps() {
+        let taps = SharedFiles.taps()
+        guard !Demo.on || Demo.taps, !taps.isEmpty else { return }
+        var new = data
+        for tap in taps { new.apply(tap) }
+        data = new
+        // The widgets read this file, so it has to be right before the taps go.
+        SharedFiles.write(new)
+        SharedFiles.clearTaps()
+    }
+
+    /// A one-off task for today, typed on the planning screen.
+    func plan(_ title: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        data.items.append(PlanItem(title: title, day: today))
+    }
+
+    /// Saves a routine and its tasks in one go.
+    func save(_ routine: DayRoutine, tasks: [PlanItem]) {
+        var new = data
+        if let i = new.dayRoutines.firstIndex(where: { $0.id == routine.id }) { new.dayRoutines[i] = routine } else { new.dayRoutines.append(routine) }
+        let kept = Set(tasks.map(\.id))
+        new.items.removeAll { $0.routine == routine.id && !kept.contains($0.id) }
+        for var task in tasks {
+            task.routine = routine.id
+            if let i = new.items.firstIndex(where: { $0.id == task.id }) { new.items[i] = task } else { new.items.append(task) }
+        }
+        data = new
+    }
+
+    func deleteRoutine(_ id: UUID) {
+        var new = data
+        new.dayRoutines.removeAll { $0.id == id }
+        new.items.removeAll { $0.routine == id }
+        data = new
     }
 
     func later(_ row: DayRow) {

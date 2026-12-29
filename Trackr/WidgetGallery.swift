@@ -9,7 +9,8 @@ struct WidgetGallery: View {
         ScrollView {
             VStack(spacing: 14) {
                 HStack(spacing: 14) { small(TasksGlance(glance: glance)); small(StepsGlance(glance: glance)) }
-                wide(TasksGlance(glance: glance, wide: true))
+                wide(TasksGlance(glance: glance, size: .wide))
+                tile(TasksGlance(glance: glance, size: .large), 364, 382)
                 HStack(spacing: 14) { small(MacrosGlance(glance: glance)); small(WorkoutGlance(glance: glance)) }
                 wide(MacrosGlance(glance: glance, wide: true))
                 wide(WorkoutGlance(glance: glance, wide: true))
@@ -22,8 +23,8 @@ struct WidgetGallery: View {
     }
     private func small(_ view: some View) -> some View { tile(view, 170) }
     private func wide(_ view: some View) -> some View { tile(view, 364) }
-    private func tile(_ view: some View, _ width: CGFloat) -> some View {
-        view.padding(16).frame(width: width, height: 170)
+    private func tile(_ view: some View, _ width: CGFloat, _ height: CGFloat = 170) -> some View {
+        view.padding(16).frame(width: width, height: height)
             .background(store.theme.background, in: RoundedRectangle(cornerRadius: 24))
     }
     #else

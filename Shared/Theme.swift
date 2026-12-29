@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum ThemeID: String, Codable, CaseIterable, Identifiable {
-    case lemon, mono, dark, ember, cobalt, sunset, mint, signal
+    case lemon, mono, plain, dark, ember, cobalt, sunset, mint, signal
     var id: String { rawValue }
     var label: String { rawValue.capitalized }
 }
@@ -32,6 +32,14 @@ struct Theme {
     var quietButton: Color
     var macros: [Color]
     var isDark: Bool
+    /// No borders anywhere, just shapes. Only the icons are drawn with lines.
+    var flat = false
+
+    /// A finished tick. Green in the plain theme, where colour is saved for things like this.
+    var doneFill: Color { flat ? taken : action }
+    /// The empty circle before a tick, and a switch that's off.
+    var off: Color { flat ? notTaken : surface }
+    var urgent: Color { flat ? Color(hex: 0xDC2626) : accentText }
 
     var heroOutline: Color { isDark && hero != card ? hero : outline }
 
@@ -40,6 +48,13 @@ struct Theme {
 
     /// How the theme looks inside the big card. On a coloured card, buttons go dark like in the mockups.
     var insideHero: Theme {
+        if flat {
+            var t = self
+            t.action = onHero; t.onAction = hero
+            t.surface = Color(hex: 0x3A3A3D); t.quietButton = Color(hex: 0x2E2E31)
+            t.ink = onHero; t.secondary = Color(hex: 0xC4C4C8); t.divider = Color(hex: 0x3A3A3D)
+            return t
+        }
         guard isDark, hero != card else { return self }
         var t = self
         t.action = onHero; t.onAction = ink; t.actionOutline = onHero
@@ -53,6 +68,7 @@ struct Theme {
         switch id {
         case .lemon: return lemon
         case .mono: return mono
+        case .plain: return plain
         case .dark: return dark
         case .ember: return ember
         case .cobalt: return cobalt
@@ -85,6 +101,17 @@ struct Theme {
         listIcon: Color(hex: 0x19191B), water: waterOnLight, taken: Color(hex: 0x19191B),
         notTaken: Color(hex: 0xC6C6CC), knob: .white, quietButton: .white,
         macros: [Color(hex: 0x19191B), Color(hex: 0x19191B), Color(hex: 0x19191B)], isDark: false)
+
+    /// Black and white shapes without borders. The only colours are water, done and urgent.
+    static let plain = Theme(
+        background: .white, surface: Color(hex: 0xEEEEF0), ink: .black,
+        secondary: Color(hex: 0x636367), divider: Color(hex: 0xECECEE), outline: .clear,
+        action: .black, onAction: .white, actionOutline: .clear,
+        card: Color(hex: 0xF3F3F4), hero: .black, onHero: .white,
+        highlight: .black, onHighlight: .white,
+        listIcon: .black, water: waterOnLight, taken: Color(hex: 0x16A34A),
+        notTaken: Color(hex: 0xD3D3D7), knob: .white, quietButton: Color(hex: 0xEEEEF0),
+        macros: [.black, .black, .black], isDark: false, flat: true)
 
     static let dark = Theme(
         background: Color(hex: 0x0E0E10), surface: Color(hex: 0x0E0E10), ink: Color(hex: 0xF5F5F6),

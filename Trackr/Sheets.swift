@@ -9,7 +9,10 @@ struct SheetFrame<Content: View>: View {
     var canSave: Bool
     var save: () -> Void
     var delete: (() -> Void)?
+    /// Asks before deleting when there's more to lose than the one thing.
+    var deleteNote: String?
     @ViewBuilder var content: Content
+    @State private var asking = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,13 +27,15 @@ struct SheetFrame<Content: View>: View {
                 Spacer()
                 if let delete {
                     Button {
-                        delete()
-                        dismiss()
+                        if deleteNote != nil { asking = true } else { delete(); dismiss() }
                     } label: {
                         Icon("trash", size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Delete")
+                    .confirmationDialog("Delete it?", isPresented: $asking, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { delete(); dismiss() }
+                    } message: { Text(deleteNote ?? "") }
                 } else {
                     Color.clear.frame(width: 44, height: 44)
                 }
@@ -38,7 +43,7 @@ struct SheetFrame<Content: View>: View {
             .padding(.horizontal, 14)
             .padding(.top, 14)
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 20) {
                     content
                     Button(saveLabel) {
                         save()
@@ -48,7 +53,7 @@ struct SheetFrame<Content: View>: View {
                     .disabled(!canSave)
                     .opacity(canSave ? 1 : 0.4)
                 }
-                .padding(24)
+                .padding(20)
             }
             .scrollDismissesKeyboard(.interactively)
         }
@@ -109,7 +114,7 @@ struct AddSheet: View {
                 Text(item.rawValue.capitalized).font(.footnote).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(on ? theme.onAction : theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 74)
+            .frame(maxWidth: .infinity, minHeight: 62)
             .background {
                 if on {
                     RoundedRectangle(cornerRadius: 20).fill(theme.action)
@@ -125,7 +130,7 @@ struct AddSheet: View {
     @ViewBuilder private var form: some View {
         switch kind {
         case .task: ItemSheet(item: PlanItem(day: store.today))
-        case .routine: ItemSheet(item: PlanItem(isRoutine: true, weekdays: Set(1...7)))
+        case .routine: DayRoutineSheet(routine: DayRoutine())
         case .food: FoodPicker(day: store.foodDay ?? store.today, meal: .now())
         case .medicine: MedicineSheet(medicine: Medicine())
         case .workout: RoutineSheet(routine: WorkoutRoutine())
@@ -154,30 +159,26 @@ struct EditSheet: View {
 struct ItemSheet: View {
     @EnvironmentObject private var store: Store
     @State var item: PlanItem
+    @State private var new: DayRoutine? = nil
 
     private var exists: Bool { store.data.items.contains { $0.id == item.id } }
     private var priorities: [(Priority?, String)] { [(nil, "None"), (.low, "Low"), (.medium, "Medium"), (.high, "High")] }
-    private var kind: String { item.isRoutine ? "routine" : "task" }
     private var day: Binding<Date> {
         Binding(get: { Day.date(fromKey: item.day) ?? Date() }, set: { item.day = Day.key($0) })
     }
 
     var body: some View {
-        SheetFrame(title: (exists ? "Edit " : "New ") + kind, saveLabel: exists ? "Save" : "Add \(kind)",
-                   canSave: !trimmed(item.title).isEmpty && !(item.isRoutine && item.weekdays.isEmpty),
+        SheetFrame(title: exists ? "Edit task" : "New task", saveLabel: exists ? "Save" : "Add task",
+                   canSave: !trimmed(item.title).isEmpty && new?.weekdays.isEmpty != true,
                    save: save, delete: exists ? { store.data.items.removeAll { $0.id == item.id } } : nil) {
-            Field(title: "Name", prompt: item.isRoutine ? "Water the plants" : "Finish the lab report", text: $item.title)
+            Field(title: "Name", prompt: "Finish the lab report", text: $item.title)
             Field(title: "Note (optional)", prompt: "Bring the textbook", text: $item.note)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Priority").font(.headline)
                 Choices(options: priorities, value: $item.priority)
             }
-            if item.isRoutine {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Repeat on").font(.headline)
-                    WeekdayPicker(days: $item.weekdays)
-                }
-            } else {
+            RepeatRow(item: $item, new: $new)
+            if item.routine == nil && new == nil {
                 DatePicker("Day", selection: day, displayedComponents: .date).font(.headline)
             }
             TimeRow(minutes: $item.minutes)
@@ -189,6 +190,11 @@ struct ItemSheet: View {
         item.title = trimmed(item.title)
         item.note = trimmed(item.note)
         if item.minutes == nil { item.remind = false }
+        if var new {
+            new.name = trimmed(new.name).isEmpty ? Day.list(new.weekdays) : trimmed(new.name)
+            store.data.dayRoutines.append(new)
+            item.routine = new.id
+        }
         if let i = store.data.items.firstIndex(where: { $0.id == item.id }) {
             store.data.items[i] = item
         } else {
@@ -307,7 +313,7 @@ struct FoodSheet: View {
                 Text(kind.label).font(.footnote)
             }
             .foregroundStyle(on ? theme.onHighlight : theme.ink)
-            .frame(maxWidth: .infinity, minHeight: 78)
+            .frame(maxWidth: .infinity, minHeight: 64)
             .background {
                 if on {
                     RoundedRectangle(cornerRadius: 20).fill(theme.highlight)
@@ -359,7 +365,7 @@ struct RoutineSheet: View {
                 Button { choosing = true } label: {
                     Label { Text("Add exercise") } icon: { Icon("plus", size: 18) }
                 }
-                .buttonStyle(FlatButton(quiet: true, height: 48))
+                .buttonStyle(FlatButton(quiet: true, height: 44))
                 .padding(.top, 4)
             }
             VStack(alignment: .leading, spacing: 12) {

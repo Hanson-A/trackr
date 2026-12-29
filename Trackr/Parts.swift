@@ -4,7 +4,7 @@ import SwiftUI
 struct FlatButton: ButtonStyle {
     @Environment(\.theme) private var theme
     var quiet = false
-    var height: CGFloat = 54
+    var height: CGFloat = 46
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -41,16 +41,16 @@ struct FlatToggle: ToggleStyle {
     }
     private func track(_ on: Bool) -> some View {
         Capsule()
-            .fill(on ? theme.action : theme.surface)
+            .fill(on ? theme.action : theme.off)
             .overlay { Capsule().strokeBorder(on ? theme.actionOutline : theme.outline, lineWidth: outlineWidth) }
             .overlay(alignment: on ? .trailing : .leading) {
                 Circle()
-                    .fill(on ? theme.knob : (theme.isDark ? theme.outline : theme.surface))
+                    .fill(on ? theme.knob : (theme.isDark ? theme.outline : theme.flat ? .white : theme.surface))
                     .overlay { Circle().strokeBorder(theme.isDark ? Color.clear : theme.outline, lineWidth: outlineWidth) }
-                    .frame(width: 22, height: 22)
-                    .padding(4)
+                    .frame(width: 19, height: 19)
+                    .padding(3.5)
             }
-            .frame(width: 54, height: 30)
+            .frame(width: 46, height: 26)
     }
 }
 
@@ -60,17 +60,17 @@ struct Tick: View {
     @State private var ticks = 0
     var body: some View {
         ZStack {
-            Circle().fill(theme.surface)
-            Circle().fill(theme.action).scaleEffect(on ? 1 : 0.01).opacity(on ? 1 : 0)
+            Circle().fill(theme.off)
+            Circle().fill(theme.doneFill).scaleEffect(on ? 1 : 0.01).opacity(on ? 1 : 0)
             Circle().strokeBorder(on ? theme.actionOutline : theme.outline, lineWidth: outlineWidth)
             CheckShape().trim(from: 0, to: on ? 1 : 0)
-                .stroke(theme.onAction, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                .frame(width: 14, height: 14)
+                .stroke(theme.onAction, style: StrokeStyle(lineWidth: 2.1, lineCap: .round, lineJoin: .round))
+                .frame(width: 11.5, height: 11.5)
                 .opacity(on ? 1 : 0)
         }
-        .frame(width: 28, height: 28)
+        .frame(width: 23, height: 23)
         .hop(ticks, height: 3)
-        .background { Burst(trigger: ticks, color: theme.accentText) }
+        .background { Burst(trigger: ticks, color: theme.flat ? theme.taken : theme.accentText, radius: 22) }
         .animation(.spring(duration: 0.4, bounce: 0.35), value: on)
         .frame(width: 44, height: 44)
         .contentShape(Rectangle())
@@ -142,7 +142,7 @@ struct ProgressLine: View {
             .clipShape(Capsule())
             .overlay { Capsule().strokeBorder(theme.outline, lineWidth: outlineWidth) }
         }
-        .frame(height: 12)
+        .frame(height: 9)
         .animation(.spring(duration: 0.7, bounce: 0.25), value: value)
     }
 }
@@ -151,13 +151,13 @@ struct Card<Content: View>: View {
     @Environment(\.theme) private var theme
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) { content }
+        VStack(alignment: .leading, spacing: 14) { content }
             .environment(\.theme, theme.insideHero)
-            .padding(20)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(theme.onHero)
-            .background(theme.hero, in: RoundedRectangle(cornerRadius: 28))
-            .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(theme.heroOutline, lineWidth: outlineWidth) }
+            .background(theme.hero, in: RoundedRectangle(cornerRadius: 22))
+            .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(theme.heroOutline, lineWidth: outlineWidth) }
     }
 }
 
@@ -167,7 +167,7 @@ struct PageTitle: View {
     var subtitle: String?
     var body: some View {
         VStack(spacing: 2) {
-            Text(title).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(size: 24, weight: .bold)).accessibilityAddTraits(.isHeader)
             if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(theme.secondary) }
         }
         .frame(maxWidth: .infinity)
@@ -180,7 +180,7 @@ struct SectionTitle: View {
     var detail: String?
     var body: some View {
         HStack {
-            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader)
             Spacer()
             if let detail { Text(detail).font(.subheadline).foregroundStyle(theme.secondary) }
         }
@@ -198,9 +198,9 @@ struct Page<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) { content }
-                .padding(.horizontal, 24)
-                .padding(.top, 16)
+            VStack(alignment: .leading, spacing: 22) { content }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
                 .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
@@ -217,13 +217,13 @@ struct Field: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.footnote).foregroundStyle(theme.secondary)
             TextField(title, text: $text, prompt: Text("e.g. " + prompt).foregroundStyle(theme.secondary.opacity(0.6)))
-                .font(.title3.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .accessibilityLabel(title)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.outline, lineWidth: outlineWidth) }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(theme.outline, lineWidth: outlineWidth) }
     }
 }
 
@@ -243,7 +243,7 @@ struct NumberRow: View {
                 .accessibilityLabel(title)
             if !unit.isEmpty { Text(unit).foregroundStyle(theme.secondary) }
         }
-        .frame(minHeight: 48)
+        .frame(minHeight: 44)
     }
 }
 
@@ -260,7 +260,7 @@ struct WeekdayPicker: View {
                     Text(Day.letters[day - 1])
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(on ? theme.onHighlight : theme.ink)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 36, height: 36)
                         .background(on ? theme.highlight : theme.surface, in: Circle())
                         .overlay { Circle().strokeBorder(theme.outline, lineWidth: outlineWidth) }
                 }

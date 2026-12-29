@@ -370,7 +370,7 @@ final class Taps: XCTestCase {
 
     /// Puts a real widget on the Home Screen.
     func testGHomeScreen() {
-        open("-theme", "ember")
+        open("-theme", "plain", "-taps")
         sleep(3)
         XCUIDevice.shared.press(.home)
         sleep(2)
@@ -401,12 +401,89 @@ final class Taps: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(3)
         shot("home-5")
+        // Ticking on the widget should reach the app.
+        let circle = home.buttons["Mark Study session done"].firstMatch
+        XCTAssertTrue(circle.waitForExistence(timeout: 5), "the widget should have circles")
+        circle.tap()
+        sleep(4)
+        shot("home-6")
+        XCTAssertFalse(home.buttons["Mark Study session done"].exists, "it should leave the widget")
+        app.activate()
+        sleep(3)
+        shot("home-7")
+        XCTAssertTrue(app.buttons["Mark Study session not done"].exists, "the app should know")
+    }
+
+    func testLRoutines() {
+        open("-theme", "plain")
+        shot("plain-today")
+        app.buttons["Routines"].tap()
+        sleep(1)
+        shot("routines")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Evening'")).firstMatch.tap()
+        sleep(1)
+        shot("routine-edit")
+        let box = app.textFields["Add a task"]
+        box.tap()
+        box.typeText("Pack a bag\n")
+        app.buttons["Save"].firstMatch.tap()
+        sleep(1)
+        app.buttons["Done"].firstMatch.tap()
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Pack a bag"].waitForExistence(timeout: 3), "a routine's task should show on its day")
+
+        app.buttons["Plan your day"].tap()
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Call the bank"].exists, "yesterday's should wait here, not on Today")
+        let plan = app.textFields["Add a task for today"]
+        plan.tap()
+        plan.typeText("Buy stamps\n")
+        sleep(1)
+        shot("plan")
+        app.buttons["Do today"].firstMatch.tap()
+        sleep(1)
+        app.swipeUp()
+        sleep(1)
+        shot("plan-bottom")
+        app.buttons["Close"].firstMatch.tap()
+        sleep(1)
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Buy stamps"].exists)
+        XCTAssertTrue(app.staticTexts["Call the bank"].exists)
+
+        app.buttons["Add"].firstMatch.tap()
+        sleep(1)
+        shot("task-new")
+        app.textFields["Name"].tap()
+        app.textFields["Name"].typeText("Stretch")
+        app.buttons["Repeats, Never"].tap()
+        sleep(1)
+        shot("task-repeats")
+        app.buttons["Morning, Every day"].tap()
+        sleep(1)
+        shot("task-in-routine")
+        app.buttons["Add task"].tap()
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Stretch"].exists)
+    }
+
+    func testMPlain() {
+        for tab in ["nutrition", "focus", "workouts", "you"] { open("-tab", tab, "-theme", "plain"); shot("plain-" + tab) }
+        app.swipeUp()
+        sleep(1)
+        shot("plain-you-2")
+        open("-sheet", "train", "-theme", "plain")
+        shot("plain-train")
+        open("-tab", "nutrition", "-theme", "plain")
+        app.buttons["Add"].firstMatch.tap()
+        sleep(1)
+        shot("plain-food")
     }
 
     func testEWidgetsAndThemes() {
-        for theme in ["lemon", "dark", "ember", "cobalt", "mono"] { open("-sheet", "widgets", "-theme", theme); shot("widgets-" + theme) }
+        for theme in ["plain", "lemon", "dark", "ember"] { open("-sheet", "widgets", "-theme", theme); shot("widgets-" + theme) }
         app.swipeUp()
-        for theme in ["ember", "cobalt", "sunset", "mint", "signal"] {
+        for theme in ["ember", "cobalt"] {
             open("-tab", "today", "-theme", theme); shot("today-" + theme)
             open("-tab", "nutrition", "-theme", theme); shot("nutrition-" + theme)
         }

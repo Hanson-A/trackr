@@ -6,8 +6,8 @@ struct PlanItem: Identifiable, Codable, Equatable {
     var id = UUID()
     var title = ""
     var note = ""
+    /// Only in files from before 0.7, when each repeating task carried its own days.
     var isRoutine = false
-    /// 1 = Sunday ... 7 = Saturday. Only used by routines.
     var weekdays: Set<Int> = []
     /// The day a one-off task belongs to, as yyyy-MM-dd.
     var day = Day.key(Date())
@@ -15,6 +15,16 @@ struct PlanItem: Identifiable, Codable, Equatable {
     var minutes: Int?
     var remind = false
     var priority: Priority?
+    /// The routine that repeats it. Nil means it's just for its day.
+    var routine: UUID?
+}
+
+/// A set of tasks that comes back on the days you pick.
+struct DayRoutine: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var name = ""
+    /// 1 = Sunday ... 7 = Saturday
+    var weekdays: Set<Int> = Set(1...7)
 }
 
 enum Priority: Int, Codable, CaseIterable, Identifiable {
@@ -334,6 +344,9 @@ struct AppSettings: Codable, Equatable {
     var goalWeight: Double?
     /// Minutes after midnight for each "log your food" reminder.
     var foodReminders: [Int] = []
+    /// A nudge every morning to add anything extra for the day.
+    var planReminder = true
+    var planAt = 5 * 60
     var focus = FocusSettings()
     var body = BodyInfo()
     /// Shares with Apple Health, from this day on.
@@ -406,6 +419,7 @@ struct BodyInfo: Codable, Equatable {
 
 struct AppData: Codable, Equatable {
     var items: [PlanItem] = []
+    var dayRoutines: [DayRoutine] = []
     var medicines: [Medicine] = []
     var foods: [FoodEntry] = []
     var routines: [WorkoutRoutine] = []
@@ -448,6 +462,7 @@ extension AppSettings {
         try read(.addBurned, &addBurned); try read(.weightInKg, &weightInKg)
         goalWeight = try c.decodeIfPresent(Double.self, forKey: .goalWeight)
         try read(.foodReminders, &foodReminders); try read(.focus, &focus); try read(.body, &body)
+        try read(.planReminder, &planReminder); try read(.planAt, &planAt)
         try read(.health, &health)
         healthFrom = try c.decodeIfPresent(String.self, forKey: .healthFrom)
     }
@@ -458,7 +473,8 @@ extension AppData {
         self.init()
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) throws { value = try c.decodeIfPresent(T.self, forKey: key) ?? value }
-        try read(.items, &items); try read(.medicines, &medicines); try read(.foods, &foods); try read(.routines, &routines)
+        try read(.items, &items); try read(.dayRoutines, &dayRoutines); try read(.medicines, &medicines); try read(.foods, &foods); try read(.routines, &routines)
+        groupOldRoutines()
         folders = try c.decodeIfPresent([String].self, forKey: .folders)
         try read(.workouts, &workouts)
         activeWorkout = try c.decodeIfPresent(WorkoutLog.self, forKey: .activeWorkout)
@@ -478,6 +494,38 @@ extension AppData {
     }
 }
 
+extension AppData {
+    /// Repeating tasks used to carry their own days. Ones with the same days now share a routine.
+    mutating func groupOldRoutines() {
+        for i in items.indices where items[i].isRoutine {
+            let days = items[i].weekdays
+            if let same = dayRoutines.first(where: { $0.weekdays == days }) {
+                items[i].routine = same.id
+            } else {
+                let new = DayRoutine(name: Day.list(days), weekdays: days)
+                dayRoutines.append(new)
+                items[i].routine = new.id
+            }
+            items[i].isRoutine = false
+            items[i].weekdays = []
+        }
+    }
+
+    func routine(of item: PlanItem) -> DayRoutine? { item.routine.flatMap { id in dayRoutines.first { $0.id == id } } }
+    func tasks(in routine: UUID) -> [PlanItem] {
+        items.filter { $0.routine == routine }.sorted { ($0.minutes ?? 9999, $0.title) < ($1.minutes ?? 9999, $1.title) }
+    }
+
+    /// One-off tasks from the last two weeks that never got done. They don't move to today by themselves.
+    func unfinished(before day: String) -> [PlanItem] {
+        let oldest = Day.add(-14, to: day)
+        return items.filter { item in
+            item.routine == nil && item.day < day && item.day >= oldest && !done.values.contains { $0[item.id.uuidString] != nil }
+        }
+        .sorted { $0.day > $1.day }
+    }
+}
+
 /// One line on the Today screen, whatever it came from.
 struct DayRow: Identifiable, Equatable {
     enum Source: Equatable {
@@ -491,6 +539,8 @@ struct DayRow: Identifiable, Equatable {
     var minutes: Int?
     var doneAt: Date?
     var priority = 0
+    /// The name of the routine it came from.
+    var routine: String?
     var isDone: Bool { doneAt != nil }
 }
 
@@ -531,6 +581,8 @@ enum Day {
     static let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     static func list(_ days: Set<Int>) -> String {
         if days.count == 7 { return "Every day" }
+        if days == [2, 3, 4, 5, 6] { return "Weekdays" }
+        if days == [1, 7] { return "Weekends" }
         return days.sorted().map { names[$0 - 1] }.joined(separator: ", ")
     }
 }
@@ -545,12 +597,14 @@ extension AppData {
         var out: [DayRow] = []
 
         for item in items {
-            let isToday = item.isRoutine ? item.weekdays.contains(weekday) : showsOneOff(item, today)
-            guard isToday else { continue }
+            let routine = self.routine(of: item)
+            // One-off tasks stay on their own day. Only routines bring tasks back.
+            guard item.routine == nil ? item.day == today : routine?.weekdays.contains(weekday) == true else { continue }
             let key = item.id.uuidString
             out.append(DayRow(id: key, source: .item(item.id), title: item.title, note: item.note,
-                              icon: item.isRoutine ? "repeat" : "list",
-                              minutes: later[key] ?? item.minutes, doneAt: ticks[key], priority: item.priority?.rawValue ?? 0))
+                              icon: routine == nil ? "list" : "repeat",
+                              minutes: later[key] ?? item.minutes, doneAt: ticks[key], priority: item.priority?.rawValue ?? 0,
+                              routine: routine?.name))
         }
         if settings.showMedicine {
             for dose in doses(on: now) {
@@ -571,18 +625,18 @@ extension AppData {
         return out.sorted { ($0.minutes ?? 9999, -$0.priority, $0.title) < ($1.minutes ?? 9999, -$1.priority, $1.title) }
     }
 
-    /// Open tasks and routines, most important first.
+    /// Everything still open today for the widget: what's due by now, then high priority, then by time.
+    func nextUp(on now: Date) -> [DayRow] {
+        let soon = Day.minutes(now) + 30
+        func rank(_ row: DayRow) -> Int { (row.minutes ?? 9999) <= soon ? 0 : row.priority == 3 ? 1 : 2 }
+        return rows(on: now).filter { !$0.isDone }
+            .sorted { (rank($0), $0.minutes ?? 9999, -$0.priority, $0.title) < (rank($1), $1.minutes ?? 9999, -$1.priority, $1.title) }
+    }
+
+    /// Open tasks, most important first.
     func topTasks(on now: Date) -> [DayRow] {
         rows(on: now).filter { if case .item = $0.source { return !$0.isDone } else { return false } }
             .sorted { (-$0.priority, $0.minutes ?? 9999, $0.title) < (-$1.priority, $1.minutes ?? 9999, $1.title) }
-    }
-
-    /// A one-off task shows on its day, and carries over until it's done.
-    private func showsOneOff(_ item: PlanItem, _ today: String) -> Bool {
-        if item.day == today { return true }
-        guard item.day < today else { return false }
-        let key = item.id.uuidString
-        return !done.contains { $0.key != today && $0.value[key] != nil }
     }
 
     func doses(on now: Date) -> [DayRow] {

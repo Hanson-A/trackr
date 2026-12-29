@@ -41,9 +41,9 @@ struct YouView: View {
     private var profile: some View {
         VStack(spacing: 10) {
             Text(store.settings.name.first.map { String($0).uppercased() } ?? "?")
-                .font(.system(size: 30, weight: .bold))
+                .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(theme.onHighlight)
-                .frame(width: 76, height: 76)
+                .frame(width: 60, height: 60)
                 .background(theme.highlight, in: Circle())
                 .overlay {
                     Circle().strokeBorder(theme.isDark ? theme.highlight : theme.outline, lineWidth: outlineWidth)
@@ -51,7 +51,7 @@ struct YouView: View {
                 .accessibilityHidden(true)
             TextField("Your name", text: $store.data.settings.name,
                       prompt: Text("Your name").foregroundStyle(theme.secondary))
-                .font(.system(size: 30, weight: .bold))
+                .font(.system(size: 24, weight: .bold))
                 .multilineTextAlignment(.center)
                 .submitLabel(.done)
         }
@@ -76,12 +76,12 @@ struct YouView: View {
 
     private func show(_ icon: String, _ title: String, _ on: Binding<Bool>) -> some View {
         Toggle(isOn: on) {
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
                 Icon(icon).foregroundStyle(icon == "drop" ? theme.water : theme.listIcon)
                 Text(title).font(.headline)
             }
         }
-        .frame(minHeight: 54)
+        .frame(minHeight: 46)
     }
 
     private var colours: some View {
@@ -98,7 +98,7 @@ struct YouView: View {
         let pair: (Color, Color)
         switch id {
         case .lemon: pair = (Theme.lemon.action, Theme.lemon.card)
-        case .mono: pair = (.white, Theme.mono.ink)
+        case .mono, .plain: pair = (.white, Theme.mono.ink)
         case .dark: pair = (Theme.dark.background, Theme.dark.action)
         case .ember: pair = (Theme.ember.background, Theme.ember.action)
         case .cobalt, .sunset, .mint, .signal: pair = (Theme.of(id).hero, Theme.of(id).action)
@@ -107,9 +107,9 @@ struct YouView: View {
             VStack(spacing: 8) {
                 ZStack(alignment: .topLeading) {
                     dot(pair.0)
-                    dot(pair.1).offset(x: 18, y: 18)
+                    dot(pair.1).offset(x: 15, y: 15)
                 }
-                .frame(width: 52, height: 52, alignment: .topLeading)
+                .frame(width: 44, height: 44, alignment: .topLeading)
                 Text(id.label)
                     .font(on ? .subheadline.weight(.semibold) : .footnote)
                     .foregroundStyle(on ? theme.ink : theme.secondary)
@@ -123,7 +123,7 @@ struct YouView: View {
     private func dot(_ color: Color) -> some View {
         Circle().fill(color)
             .overlay { Circle().strokeBorder(theme.ink, lineWidth: outlineWidth) }
-            .frame(width: 34, height: 34)
+            .frame(width: 29, height: 29)
     }
 
     private var goals: some View {
@@ -143,7 +143,7 @@ struct YouView: View {
                 Stepper(value: Binding(get: { store.settings.waterTarget }, set: { store.data.settings.waterMl = $0 }), in: 1000...5000, step: 200) {
                     row("Water", Water.text(Double(store.settings.waterTarget)))
                 }
-                .frame(minHeight: 48)
+                .frame(minHeight: 46)
                 Line()
             }
             if store.settings.showSteps {
@@ -154,7 +154,7 @@ struct YouView: View {
                 Stepper(value: $store.data.settings.restSeconds, in: 15...300, step: 15) {
                     row("Rest between sets", "\(store.settings.restSeconds) s")
                 }
-                .frame(minHeight: 48)
+                .frame(minHeight: 46)
             }
         }
     }
@@ -179,13 +179,24 @@ struct YouView: View {
             if let problem = health.problem { Text(problem).font(.footnote).padding(.bottom, 8) }
             if let check = health.check { Text(check).font(.footnote).padding(.bottom, 8) }
             Line()
+            option("Remind me to plan my day", "Every morning, to add anything extra on top of your routines.",
+                   Binding(get: { store.settings.planReminder }, set: { on in
+                       store.data.settings.planReminder = on
+                       if on { Task { _ = await Reminders.ask(); await Reminders.refresh(store.data) } }
+                   }))
+            if store.settings.planReminder {
+                DatePicker("At", selection: Binding(get: { Day.date(minutes: store.settings.planAt) },
+                                                    set: { store.data.settings.planAt = Day.minutes($0) }),
+                           displayedComponents: .hourAndMinute).padding(.bottom, 8)
+            }
+            Line()
             if store.settings.showNutrition {
                 option("Add calories I burn", "Raises the day's goal by an estimate from your steps and workouts.", $store.data.settings.addBurned)
                 Line()
                 Toggle("Remind me to log food", isOn: Binding(get: { !store.settings.foodReminders.isEmpty }, set: { on in
                     store.data.settings.foodReminders = on ? [13 * 60, 20 * 60] : []
                     if on { Task { _ = await Reminders.ask() } }
-                })).font(.headline).frame(minHeight: 54)
+                })).font(.headline).frame(minHeight: 46)
                 ForEach(store.settings.foodReminders.indices, id: \.self) { i in
                     DatePicker(i == 0 ? "First" : "Second", selection: Binding(
                         get: { Day.date(minutes: i < store.settings.foodReminders.count ? store.settings.foodReminders[i] : 0) },
@@ -203,7 +214,7 @@ struct YouView: View {
 
     private func option(_ title: String, _ detail: String, _ on: Binding<Bool>) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Toggle(title, isOn: on).font(.headline).frame(minHeight: 48)
+            Toggle(title, isOn: on).font(.headline).frame(minHeight: 46)
             Text(detail).font(.footnote).foregroundStyle(theme.secondary)
         }
         .padding(.bottom, 8)
@@ -224,9 +235,9 @@ struct YouView: View {
             ShareLink(item: store.backup, preview: SharePreview("Trackr backup")) {
                 Label { Text("Export my data") } icon: { Icon("share", size: 18) }
             }
-            .buttonStyle(FlatButton(quiet: true, height: 48))
+            .buttonStyle(FlatButton(quiet: true, height: 44))
             Button("Restore a backup") { opening = true }
-                .buttonStyle(FlatButton(quiet: true, height: 48))
+                .buttonStyle(FlatButton(quiet: true, height: 44))
             Button("Erase everything", role: .destructive) { erasing = true }
                 .frame(minHeight: 44)
         }

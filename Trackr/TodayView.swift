@@ -6,6 +6,7 @@ struct TodayView: View {
     @Binding var training: Bool
     var openFocus: () -> Void = {}
     @State private var editing: DayRow? = nil
+    @State private var routines = Demo.sheet == "routines"
 
     var body: some View {
         let rows = store.rows
@@ -13,8 +14,12 @@ struct TodayView: View {
         let done = rows.filter(\.isDone).sorted { ($0.doneAt ?? .now) < ($1.doneAt ?? .now) }
 
         Page {
-            PageTitle(title: "Today",
-                      subtitle: store.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+            HStack {
+                corner("edit", "Plan your day") { store.planning = true }
+                PageTitle(title: "Today",
+                          subtitle: store.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                corner("repeat", "Routines") { routines = true }
+            }
             if rows.isEmpty {
                 empty
             } else {
@@ -29,14 +34,20 @@ struct TodayView: View {
                 }
             }
         }
+        .sheet(isPresented: $routines) { RoutinesSheet().styled(store) }
         .sheet(item: $editing) { row in EditSheet(row: row).styled(store) }
+    }
+
+    private func corner(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Icon(icon, size: 24).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(Press()).accessibilityLabel(label)
     }
 
     private var empty: some View {
         Card {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Nothing here yet").font(.title2.bold())
-                Text("Tap + to add a task, a routine or a medicine. It shows up here on the right days.")
+                Text("Tap + to add a task for today. Tasks that should come back go in a routine.")
             }
         }
     }
@@ -44,7 +55,7 @@ struct TodayView: View {
     private var allDone: some View {
         Card {
             VStack(alignment: .leading, spacing: 4) {
-                Text("All done").font(.system(size: 34, weight: .bold))
+                Text("All done").font(.system(size: 26, weight: .bold))
                 Text("That's everything for today.")
             }
         }
@@ -60,7 +71,7 @@ struct TodayView: View {
                             .overlay {
                                 Capsule().strokeBorder(i < done ? theme.actionOutline : theme.outline, lineWidth: outlineWidth)
                             }
-                            .frame(height: 12)
+                            .frame(height: 9)
                     }
                 }
             } else {
@@ -80,7 +91,7 @@ struct TodayView: View {
         Card {
             VStack(alignment: .leading, spacing: 4) {
                 Text(when(row)).font(.subheadline.weight(.medium))
-                Text(row.title).font(.system(size: 34, weight: .bold))
+                Text(row.title).font(.system(size: 26, weight: .bold))
                 if !row.note.isEmpty { Text(row.note) }
             }
             HStack(spacing: 10) {
@@ -102,11 +113,11 @@ struct TodayView: View {
                 }
                 if case .item = row.source, store.settings.showFocus {
                     Button { store.focusOn = row; openFocus() } label: { Icon("timer", size: 22) }
-                        .buttonStyle(FlatButton(quiet: true)).frame(width: 60).accessibilityLabel("Focus on this")
+                        .buttonStyle(FlatButton(quiet: true)).frame(width: 52).accessibilityLabel("Focus on this")
                 }
                 Button("Later") { withAnimation(.spring(duration: 0.45, bounce: 0.25)) { store.later(row) } }
                     .buttonStyle(FlatButton(quiet: true))
-                    .frame(width: 92)
+                    .frame(width: 80)
                     .accessibilityHint("Moves it an hour later")
             }
         }
@@ -122,10 +133,10 @@ struct TodayView: View {
     }
 
     private func rowLine(_ row: DayRow) -> some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 13) {
             Button { editing = row } label: {
-                HStack(spacing: 16) {
-                    Icon(row.icon, size: 24).foregroundStyle(theme.listIcon)
+                HStack(spacing: 13) {
+                    Icon(row.icon, size: 23).foregroundStyle(theme.listIcon)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(row.title).font(.headline)
                             .foregroundStyle(row.isDone ? theme.secondary : theme.ink)
@@ -135,7 +146,7 @@ struct TodayView: View {
                     }
                     Spacer(minLength: 0)
                     if row.priority > 0 && !row.isDone {
-                        Icon("flag", size: 18).foregroundStyle(row.priority == 3 ? theme.accentText : theme.secondary)
+                        Icon("flag", size: 18).foregroundStyle(row.priority == 3 ? theme.urgent : theme.secondary)
                             .opacity(row.priority == 1 ? 0.6 : 1)
                             .accessibilityElement().accessibilityLabel(Priority(rawValue: row.priority).map { "\($0.label) priority" } ?? "")
                     }
@@ -149,13 +160,13 @@ struct TodayView: View {
                 .padding(.trailing, -8)
                 .accessibilityLabel(row.isDone ? "Mark \(row.title) not done" : "Mark \(row.title) done")
         }
-        .frame(minHeight: 64)
+        .frame(minHeight: 52)
     }
 
     private func caption(_ row: DayRow) -> String? {
         if let doneAt = row.doneAt { return doneAt.formatted(date: .omitted, time: .shortened) }
-        if let time = row.minutes { return Day.time(time) }
-        return row.note.isEmpty ? nil : row.note
+        let parts = [row.minutes.map(Day.time), row.routine].compactMap { $0 }
+        return parts.isEmpty ? (row.note.isEmpty ? nil : row.note) : parts.joined(separator: ", ")
     }
 
     private func tick(_ row: DayRow) {

@@ -33,6 +33,14 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Moment>) -> Void) {
         load { now in
             var entries = [now]
+            // Redraws when something comes due, so late things turn up on top.
+            if !counts, let data = SharedFiles.read() {
+                let soon = Set(data.nextUp(on: .now).compactMap(\.minutes).flatMap { [$0 - 30, $0 + 1] })
+                for minute in soon.sorted() where minute > Day.minutes(.now) && minute < 24 * 60 {
+                    let date = Day.date(minutes: minute)
+                    entries.append(Moment(date: date, glance: Glance(data, steps: now.glance.steps, now: date)))
+                }
+            }
             // At midnight the widget starts the new day by itself.
             if let data = SharedFiles.read(),
                let midnight = Calendar.current.nextDate(after: .now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) {
@@ -68,8 +76,8 @@ struct TasksWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "tasks", provider: Provider()) { moment in TasksEntry(glance: moment.glance) }
             .configurationDisplayName("Tasks")
-            .description("Your most important tasks for today.")
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+            .description("Everything on today. Tap a circle to tick it off.")
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -79,18 +87,25 @@ struct TasksEntry: View {
     var body: some View {
         Group {
             switch family {
-            case .systemMedium: TasksGlance(glance: glance, wide: true)
+            case .systemMedium: TasksGlance(glance: glance, size: .wide)
+            case .systemLarge: TasksGlance(glance: glance, size: .large)
             case .accessoryInline: Text(glance.tasks.first?.title ?? "All done")
             case .accessoryRectangular:
                 VStack(alignment: .leading) {
-                    ForEach(glance.tasks.prefix(3)) { row in Text(row.title).font(.system(size: 14, weight: .medium)).lineLimit(1) }
+                    ForEach(glance.tasks.prefix(3)) { row in
+                        HStack(spacing: 4) {
+                            Text(row.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                            Spacer(minLength: 2)
+                            if let time = row.minutes { Text(Day.time(time)).font(.system(size: 12)).fixedSize() }
+                        }
+                    }
                     if glance.tasks.isEmpty { Text("All done").font(.headline) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             default: TasksGlance(glance: glance)
             }
         }
-        .page(glance, "today")
+        .page(glance, glance.hasData && glance.total == 0 ? "plan" : "today")
     }
 }
 

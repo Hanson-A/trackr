@@ -66,7 +66,7 @@ struct FoodStats: View {
             Text(value).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7)
             Text(label).font(.footnote).foregroundStyle(theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
-        .frame(maxWidth: .infinity, minHeight: 78)
+        .frame(maxWidth: .infinity, minHeight: 62)
         .background(theme.isDark ? theme.card : theme.surface, in: RoundedRectangle(cornerRadius: 20))
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.isDark ? theme.card : theme.outline, lineWidth: outlineWidth) }
         .accessibilityElement(children: .combine)
@@ -109,7 +109,7 @@ struct FoodStats: View {
             } else {
                 Text("Log your weight a few times to see a line here.").foregroundStyle(theme.secondary)
             }
-            Button("Log weight") { weighing = true }.buttonStyle(FlatButton(quiet: true, height: 48))
+            Button("Log weight") { weighing = true }.buttonStyle(FlatButton(quiet: true, height: 44))
         }
     }
 }
@@ -145,8 +145,8 @@ struct WeightSheet: View {
             store.logWeight(store.settings.weightInKg ? value : value / 2.20462, on: Day.key(date))
         }) {
             HStack(spacing: 12) {
-                NumberField(value: $value).multilineTextAlignment(.center).font(.system(size: 40, weight: .bold))
-                    .frame(height: 72)
+                NumberField(value: $value).multilineTextAlignment(.center).font(.system(size: 32, weight: .bold))
+                    .frame(height: 58)
                     .background(theme.surface, in: RoundedRectangle(cornerRadius: 22))
                     .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(theme.outline, lineWidth: outlineWidth) }
                     .accessibilityLabel("Weight")
@@ -176,10 +176,10 @@ struct GoalSheet: View {
         SheetFrame(title: "Work out my goals", saveLabel: "Use these goals", canSave: kg >= 35, save: save) {
             Choices(options: [(BodyInfo.Sex.male, "Male"), (.female, "Female")], value: $body_.sex)
             VStack(spacing: 0) {
-                Stepper(value: $body_.age, in: 18...90) { pair("Age", "\(body_.age)") }.frame(minHeight: 52)
+                Stepper(value: $body_.age, in: 18...90) { pair("Age", "\(body_.age)") }.frame(minHeight: 46)
                 Line()
-                Stepper(value: $feet, in: 4...7) { pair("Height, feet", "\(feet)") }.frame(minHeight: 52)
-                Stepper(value: $inches, in: 0...11) { pair("and inches", "\(inches)") }.frame(minHeight: 52)
+                Stepper(value: $feet, in: 4...7) { pair("Height, feet", "\(feet)") }.frame(minHeight: 46)
+                Stepper(value: $inches, in: 0...11) { pair("and inches", "\(inches)") }.frame(minHeight: 46)
                 Line()
                 HStack(spacing: 10) {
                     Text("Weight").font(.headline)
@@ -187,7 +187,7 @@ struct GoalSheet: View {
                     NumberField(value: $weight).modifier(NumberBox(width: 80)).accessibilityLabel("Weight")
                     Choices(options: [(false, "lb"), (true, "kg")], value: $store.data.settings.weightInKg).frame(width: 110)
                 }
-                .frame(minHeight: 60)
+                .frame(minHeight: 50)
             }
             pick("How active are you, not counting workouts?", BodyInfo.Activity.allCases.map { ($0, $0.label) }, $body_.activity)
             pick("What do you want to do?", BodyInfo.Aim.allCases.map { ($0, $0.label) }, $body_.aim)

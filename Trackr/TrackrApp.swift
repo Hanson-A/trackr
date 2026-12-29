@@ -1,5 +1,6 @@
 import Combine
 import SwiftUI
+import UserNotifications
 import WidgetKit
 
 @main
@@ -10,6 +11,7 @@ struct TrackrApp: App {
     init() {
         // The Lock Screen buttons can start the app without opening it.
         FocusRemote.run = { await Store.shared.run($0) }
+        UNUserNotificationCenter.current().delegate = Notices.shared
     }
 
     var body: some Scene {
@@ -76,10 +78,12 @@ struct RootView: View {
                 .animation(.easeOut(duration: 0.25), value: tab)
             BottomBar(tab: $tab, tabs: tabs) { adding = true }
                 .ignoresSafeArea(.keyboard)
+                .sheet(isPresented: $store.planning) { PlanSheet().styled(store) }
         }
         .foregroundStyle(theme.ink)
         .tint(theme.isDark ? theme.action : theme.ink)
         .toggleStyle(FlatToggle())
+        .dynamicTypeSize(.compact)
         .environment(\.theme, theme)
         .preferredColorScheme(theme.isDark ? .dark : .light)
         .sheet(isPresented: $adding) { AddSheet(kind: addKind).styled(store) }
@@ -88,13 +92,16 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { _, new in
             guard new == .active else { return }
             store.now = Date()
+            store.takeTaps()
             store.armFocus()
             if store.settings.showSteps { steps.start(for: store.now) }
             if store.settings.health { Task { await steps.readHealth(store); await HealthSync.shared.readWeight(into: store) } }
         }
         .onOpenURL { url in
+            if url.host() == "plan" { store.planning = true }
             if let to = AppTab(rawValue: url.host() ?? ""), tabs.contains(to) { adding = false; tab = to }
         }
+        .onChange(of: store.planning) { _, now in if now { adding = false; training = false; tab = .today } }
         .onChange(of: store.settings.theme) { _, _ in store.armFocus() }
         .onChange(of: store.today) { old, _ in
             Task { await keepSteps(old) }
@@ -111,6 +118,12 @@ struct RootView: View {
             WidgetCenter.shared.reloadAllTimelines()
             await Reminders.refresh(store.data)
             await HealthSync.shared.sync(store.data)
+        }
+        .task {
+            // The morning reminder is on from the start, so this asks the first time the app opens.
+            guard !Demo.on, store.settings.planReminder else { return }
+            _ = await Reminders.ask()
+            await Reminders.refresh(store.data)
         }
         .task {
             // Yesterday's total, for the days the app was closed at midnight.
@@ -136,6 +149,17 @@ struct RootView: View {
     }
 }
 
+extension DynamicTypeSize {
+    /// Two steps under the phone's own text size, so the app stays calm but still follows that setting.
+    @MainActor static var compact: DynamicTypeSize {
+        let all = allCases
+        let phone = DynamicTypeSize(UIApplication.shared.preferredContentSizeCategory) ?? .large
+        // Large accessibility sizes are left alone.
+        guard !phone.isAccessibilitySize, let i = all.firstIndex(of: phone) else { return phone }
+        return all[max(0, i - 2)]
+    }
+}
+
 extension View {
     /// Sheets don't inherit the app's look, so they get it here.
     @MainActor func styled(_ store: Store) -> some View {
@@ -143,6 +167,7 @@ extension View {
             .foregroundStyle(store.theme.ink)
             .tint(store.theme.isDark ? store.theme.action : store.theme.ink)
             .toggleStyle(FlatToggle())
+            .dynamicTypeSize(.compact)
             .environment(\.theme, store.theme)
             .environmentObject(store)
             .preferredColorScheme(store.theme.isDark ? .dark : .light)
@@ -165,7 +190,7 @@ struct BottomBar: View {
             Button(action: add) {
                 Icon("plus", size: 22)
                     .foregroundStyle(theme.onAction)
-                    .frame(width: 50, height: 50)
+                    .frame(width: 46, height: 46)
                     .background(theme.action, in: Circle())
                     .overlay { Circle().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
                     // Centred on the glass beside it.

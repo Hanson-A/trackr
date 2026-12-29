@@ -4,7 +4,10 @@ import SwiftUI
 struct Glance {
     var theme = Theme.lemon
     var hasData = false
+    var date = Date()
+    /// Still open, what needs doing first on top.
     var tasks: [DayRow] = []
+    var finished: [DayRow] = []
     var done = 0
     var total = 0
     var eaten = Nutrients()
@@ -19,15 +22,20 @@ struct Glance {
     var focusToday = 0
     var focusWeek: [(date: Date, minutes: Int)] = []
 
+    var day: String { Day.key(date) }
+    var minutes: Int { Day.minutes(date) }
+
     init() {}
     init(_ data: AppData, steps: Int, now: Date) {
         hasData = true
         let day = Day.key(now)
         theme = Theme.of(data.settings.theme)
-        tasks = data.topTasks(on: now)
-        let mine = data.rows(on: now).filter { if case .item = $0.source { return true } else { return false } }
-        total = mine.count
-        done = mine.filter(\.isDone).count
+        date = now
+        // Medicine and workouts count too. They're all things to do today.
+        tasks = data.nextUp(on: now)
+        finished = data.rows(on: now).filter(\.isDone).sorted { ($0.doneAt ?? now) < ($1.doneAt ?? now) }
+        done = finished.count
+        total = done + tasks.count
         eaten = data.eaten(on: day)
         calorieGoal = data.settings.calorieGoal
         goals = (data.settings.proteinGoal, data.settings.carbsGoal, data.settings.fatGoal)
@@ -121,62 +129,133 @@ private struct Heading: View {
     }
 }
 
+/// Everything on today. The circles tick things off without opening the app.
 struct TasksGlance: View {
+    enum Size { case small, wide, large }
     var glance: Glance
-    var wide = false
+    var size = Size.small
+
     var body: some View {
         let theme = glance.theme
-        let shown = Array(glance.tasks.prefix(wide ? 8 : 3))
-        VStack(alignment: .leading, spacing: 8) {
-            Heading(theme: theme, icon: "today", title: "Tasks", detail: glance.total == 0 ? nil : "\(glance.done)/\(glance.total)")
-            if shown.isEmpty {
-                Spacer(minLength: 0)
-                Text(!glance.hasData ? "Open Trackr to fill this in" : glance.total == 0 ? "Nothing planned" : "All done")
-                    .font(.system(size: 18, weight: .bold))
-                Spacer(minLength: 0)
-            } else if wide {
-                HStack(alignment: .top, spacing: 18) {
-                    column(Array(shown.prefix(4)))
-                    if shown.count > 4 { column(Array(shown.dropFirst(4))) }
-                }
-                Spacer(minLength: 0)
+        Group {
+            if glance.tasks.isEmpty && (size != .large || glance.total == 0) {
+                finished
             } else {
-                column(shown)
-                Spacer(minLength: 0)
+                switch size {
+                case .small: small
+                case .wide: wide
+                case .large: large
+                }
             }
         }
         .foregroundStyle(theme.ink)
     }
 
-    private func column(_ rows: [DayRow]) -> some View {
-        VStack(alignment: .leading, spacing: wide ? 7 : 9) {
-            ForEach(rows) { row in
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    PriorityDot(theme: glance.theme, level: row.priority)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(row.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                        if !wide, let time = row.minutes {
-                            Text(Day.time(time)).font(.system(size: 11)).foregroundStyle(glance.theme.secondary)
-                        }
-                    }
-                }
+    private var left: String { "\(glance.tasks.count) left" }
+
+    private var small: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                Text(left).font(.system(size: 20, weight: .bold))
+                Spacer(minLength: 0)
+                GlanceRing(theme: glance.theme, share: share, width: 4).frame(width: 24, height: 24)
             }
+            rows(Array(glance.tasks.prefix(3)), height: 31)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var wide: some View {
+        HStack(spacing: 18) {
+            VStack(spacing: 8) {
+                ZStack {
+                    GlanceRing(theme: glance.theme, share: share, width: 8)
+                    Text("\(glance.done)/\(glance.total)").font(.system(size: 17, weight: .bold)).minimumScaleFactor(0.7).padding(.horizontal, 12)
+                }
+                .frame(width: 74, height: 74)
+                Text(left).font(.system(size: 12, weight: .medium)).foregroundStyle(glance.theme.secondary)
+            }
+            rows(Array(glance.tasks.prefix(4)), height: 34)
+        }
+    }
+
+    private var large: some View {
+        let open = Array(glance.tasks.prefix(9))
+        let done = Array(glance.finished.suffix(max(0, 9 - open.count)))
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(glance.date.formatted(.dateTime.weekday(.wide))).font(.system(size: 20, weight: .bold))
+                Spacer(minLength: 0)
+                Text("\(glance.done) of \(glance.total) done").font(.system(size: 13)).foregroundStyle(glance.theme.secondary)
+            }
+            GlanceBar(theme: glance.theme, share: share, color: glance.theme.action)
+            rows(open + done, height: 33)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var share: Double { Double(glance.done) / Double(max(1, glance.total)) }
+
+    private func rows(_ rows: [DayRow], height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows) { row in line(row).frame(height: height) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-}
 
-/// Filled for high, half for medium, a plain ring for the rest.
-struct PriorityDot: View {
-    var theme: Theme
-    var level: Int
-    var body: some View {
-        ZStack {
-            Circle().fill(level == 3 ? theme.action : theme.surface)
-            if level == 2 { Circle().fill(theme.highlight) }
-            Circle().strokeBorder(level == 3 ? theme.actionOutline : theme.outline, lineWidth: 1.4)
+    private func line(_ row: DayRow) -> some View {
+        let theme = glance.theme
+        let late = !row.isDone && (row.minutes ?? 9999) < glance.minutes
+        let time = row.minutes.map(Day.time)
+        return HStack(spacing: 9) {
+            Button(intent: TickIntent(row, day: glance.day)) {
+                ZStack {
+                    Circle().fill(row.isDone ? theme.doneFill : theme.off)
+                    Circle().strokeBorder(row.isDone ? theme.actionOutline : theme.outline, lineWidth: 1.4)
+                    if row.isDone {
+                        CheckShape().stroke(theme.onAction, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).frame(width: 9, height: 9)
+                    }
+                }
+                .frame(width: 19, height: 19)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(row.isDone ? "Mark \(row.title) not done" : "Mark \(row.title) done")
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(row.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        .foregroundStyle(row.isDone ? theme.secondary : theme.ink)
+                    if row.priority == 3 && !row.isDone { Icon("flag", size: 13).foregroundStyle(theme.urgent) }
+                }
+                if size == .small, let time {
+                    Text(late ? "Since \(time)" : time).font(.system(size: 11, weight: late ? .semibold : .regular))
+                        .foregroundStyle(late ? theme.urgent : theme.secondary)
+                }
+            }
+            if size != .small {
+                Spacer(minLength: 4)
+                if let time {
+                    Text(time).font(.system(size: 12, weight: late ? .semibold : .regular))
+                        .foregroundStyle(late ? theme.urgent : theme.secondary).lineLimit(1).fixedSize()
+                }
+            }
         }
-        .frame(width: 11, height: 11)
+    }
+
+    private var finished: some View {
+        let theme = glance.theme
+        return VStack(spacing: 6) {
+            if glance.total > 0 {
+                CheckShape().stroke(theme.flat ? theme.taken : theme.accentText, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .frame(width: 30, height: 26).padding(.bottom, 4)
+            }
+            Text(!glance.hasData ? "Open Trackr" : glance.total == 0 ? "Nothing planned" : "All done").font(.system(size: 17, weight: .bold))
+            Text(!glance.hasData ? "to fill this in" : glance.total == 0 ? "Tap to plan your day" : "\(glance.total) of \(glance.total) today")
+                .font(.system(size: 12)).foregroundStyle(theme.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -417,7 +496,7 @@ struct FocusStrip: View {
     }
 
     @ViewBuilder private func piece(_ i: Int) -> some View {
-        let color = state.blocks[i].kind == .focus ? theme.action : theme.highlight
+        let color = state.blocks[i].kind == .focus ? theme.action : theme.flat ? Color(hex: 0x9A9A9F) : theme.highlight
         ZStack {
             Capsule().fill(i < state.index ? color : theme.surface)
             if i == state.index {

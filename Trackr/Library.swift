@@ -410,7 +410,7 @@ struct LibrarySheet: View {
                 }
                 .padding(.leading, 18)
                 .padding(.trailing, 10)
-                .frame(height: 50)
+                .frame(height: 44)
                 .background(theme.surface, in: Capsule())
                 .overlay { Capsule().strokeBorder(theme.outline, lineWidth: outlineWidth) }
                 HStack(spacing: 10) {
@@ -498,7 +498,7 @@ struct LibrarySheet: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 66)
+                .frame(minHeight: 56)
                 .contentShape(Rectangle())
             }
             .buttonStyle(Press(scale: 0.97))
@@ -532,7 +532,7 @@ struct LibrarySheet: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 66)
+                .frame(minHeight: 56)
                 .contentShape(Rectangle())
             }
             .buttonStyle(Press(scale: 0.97))

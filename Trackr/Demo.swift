@@ -5,6 +5,8 @@ enum Demo {
     #if DEBUG
     static let on = ProcessInfo.processInfo.arguments.contains("-demo")
     static let fast = ProcessInfo.processInfo.arguments.contains("-fast")
+    /// Lets the widget test tick something while the sample data is in use.
+    static let taps = ProcessInfo.processInfo.arguments.contains("-taps")
     static var tab: AppTab { AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .today }
     static var sheet: String { on ? UserDefaults.standard.string(forKey: "sheet") ?? "" : "" }
 
@@ -22,16 +24,19 @@ enum Demo {
         guard UserDefaults.standard.string(forKey: "empty") == nil else { return d }
         let today = Day.key(Date())
         let everyDay = Set(1...7)
+        let morning = DayRoutine(name: "Morning"), evening = DayRoutine(name: "Evening")
+        d.dayRoutines = [morning, evening, DayRoutine(name: "Clean up", weekdays: [1, 4])]
         d.settings.name = "Hanson"
         d.settings.theme = ThemeID(rawValue: UserDefaults.standard.string(forKey: "theme") ?? "") ?? .lemon
         d.items = [
-            PlanItem(title: "Make the bed", isRoutine: true, weekdays: everyDay, minutes: 1),
+            PlanItem(title: "Make the bed", minutes: 1, routine: morning.id),
             PlanItem(title: "Reply to emails", minutes: 2),
             PlanItem(title: "Finish the lab report", minutes: 1436, priority: .high),
             PlanItem(title: "Book the dentist", priority: .medium),
             PlanItem(title: "Study session", note: "Chapter 4 notes, 45 min", minutes: 1430, priority: .high),
-            PlanItem(title: "Laundry", isRoutine: true, weekdays: everyDay, minutes: 1433),
-            PlanItem(title: "Read 20 pages", isRoutine: true, weekdays: everyDay, minutes: 1439)
+            PlanItem(title: "Laundry", minutes: 1433, routine: evening.id),
+            PlanItem(title: "Read 20 pages", isRoutine: true, weekdays: everyDay, minutes: 1439, routine: evening.id),
+            PlanItem(title: "Call the bank", day: Day.add(-1, to: today))
         ]
         let med = Medicine(name: "Medicine name", dose: "1 capsule", times: [485, 1438])
         d.medicines = [med]
@@ -78,6 +83,7 @@ enum Demo {
     #else
     static let on = false
     static let fast = false
+    static let taps = false
     static var tab: AppTab { .today }
     static var sheet: String { "" }
     static var data: AppData { AppData() }

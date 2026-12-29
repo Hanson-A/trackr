@@ -110,14 +110,3 @@ struct Press: ButtonStyle {
             .animation(.spring(duration: 0.3, bounce: 0.5), value: configuration.isPressed)
     }
 }
-
-/// A tick that can be drawn on with `trim`.
-struct CheckShape: Shape {
-    func path(in r: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: r.minX + r.width * 0.12, y: r.minY + r.height * 0.55))
-        path.addLine(to: CGPoint(x: r.minX + r.width * 0.39, y: r.minY + r.height * 0.82))
-        path.addLine(to: CGPoint(x: r.minX + r.width * 0.90, y: r.minY + r.height * 0.22))
-        return path
-    }
-}

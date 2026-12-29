@@ -88,7 +88,7 @@ struct NutritionView: View {
     // MARK: Diary
 
     private var diary: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 16) {
             ForEach(Meal.allCases) { meal in section(meal) }
         }
     }
@@ -98,7 +98,7 @@ struct NutritionView: View {
         let before = store.foods(on: Day.add(-1, to: day)).filter { $0.slot == meal }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                Text(meal.label).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(meal.label).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if !entries.isEmpty {
                     Text("\(entries.reduce(0) { $0 + $1.calories }) Cals").font(.subheadline).foregroundStyle(theme.secondary)
@@ -128,7 +128,7 @@ struct NutritionView: View {
                         Spacer(minLength: 8)
                         Text("\(entry.calories)").font(.headline)
                     }
-                    .frame(minHeight: 58).contentShape(Rectangle())
+                    .frame(minHeight: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -153,8 +153,8 @@ struct NutritionView: View {
 
     private func tool(_ icon: String, _ title: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 8) { Icon(icon, size: 26); Text(title).font(.footnote.weight(.medium)) }
-                .frame(maxWidth: .infinity, minHeight: 78)
+            VStack(spacing: 6) { Icon(icon, size: 25); Text(title).font(.footnote.weight(.medium)) }
+                .frame(maxWidth: .infinity, minHeight: 62)
                 .background(theme.isDark ? theme.card : theme.surface, in: RoundedRectangle(cornerRadius: 20))
                 .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(theme.isDark ? theme.card : theme.outline, lineWidth: outlineWidth) }
                 .contentShape(Rectangle())
@@ -174,28 +174,28 @@ struct NutritionView: View {
         let shown = showLeft ? abs(goal - eaten) : eaten
         let share = min(1, Double(eaten) / Double(goal))
         let recent = Array(store.foods(on: day).suffix(Self.spots.count))
-        let size: CGFloat = 206
+        let size: CGFloat = 172
 
         return ZStack {
-            Circle().strokeBorder(theme.outline, lineWidth: 18.2)
-            Circle().strokeBorder(theme.surface, lineWidth: 15).padding(1.6)
+            Circle().strokeBorder(theme.outline, lineWidth: 15.2)
+            Circle().strokeBorder(theme.surface, lineWidth: 12.4).padding(1.4)
             if filled > 0 {
-                Circle().inset(by: 9.1).trim(from: 0, to: filled)
-                    .stroke(theme.actionOutline, style: StrokeStyle(lineWidth: 18.2, lineCap: .round))
+                Circle().inset(by: 7.6).trim(from: 0, to: filled)
+                    .stroke(theme.actionOutline, style: StrokeStyle(lineWidth: 15.2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Circle().inset(by: 9.1).trim(from: 0, to: filled)
-                    .stroke(theme.action, style: StrokeStyle(lineWidth: 15, lineCap: .round))
+                Circle().inset(by: 7.6).trim(from: 0, to: filled)
+                    .stroke(theme.action, style: StrokeStyle(lineWidth: 12.4, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
             VStack(spacing: 0) {
-                Text(shown, format: .number).font(.system(size: 34, weight: .bold))
+                Text(shown, format: .number).font(.system(size: 28, weight: .bold))
                     .contentTransition(.numericText(value: Double(shown)))
                     .animation(.snappy, value: shown)
                 Text(showLeft ? (eaten > goal ? "Cals over" : "Cals left") : "of \(goal.formatted()) Cals")
                     .font(.subheadline).foregroundStyle(theme.secondary)
                 if burned > 0 { Text("+\(burned) moved").font(.caption).foregroundStyle(theme.secondary) }
             }
-            .frame(width: 150, height: 110)
+            .frame(width: 126, height: 96)
             .contentShape(Rectangle())
             .onTapGesture { withAnimation(.snappy) { showLeft.toggle() } }
             .accessibilityElement(children: .combine)
@@ -203,17 +203,17 @@ struct NutritionView: View {
             ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
                 let angle = Self.spots[index] * .pi / 180
                 Button { food = entry } label: {
-                    Icon(entry.kind.icon, size: 42).floating(index).frame(width: 48, height: 48).contentShape(Rectangle())
+                    Icon(entry.kind.icon, size: 42).floating(index).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(Press())
                 .transition(.scale(scale: 0.2).combined(with: .opacity))
                 .accessibilityLabel("\(entry.name), \(entry.calories) calories")
-                .offset(x: cos(angle) * 135, y: sin(angle) * 135)
+                .offset(x: cos(angle) * 113, y: sin(angle) * 113)
             }
         }
         .frame(width: size, height: size)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 50)
+        .padding(.vertical, 40)
         .animation(.spring(duration: 0.6, bounce: 0.5), value: recent.map(\.id))
         .onAppear { withAnimation(.spring(duration: 1, bounce: 0.2).delay(0.1)) { filled = share } }
         .onChange(of: share) { _, new in withAnimation(.spring(duration: 0.9, bounce: 0.25)) { filled = new } }
@@ -229,7 +229,7 @@ struct NutritionView: View {
     }
 
     private func macro(_ name: String, _ value: Int, _ goal: Int, _ color: Color) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(name).font(.footnote).foregroundStyle(theme.secondary)
                 Spacer(minLength: 2)
@@ -248,15 +248,15 @@ struct NutritionView: View {
         if !doses.isEmpty {
             // Rows of three, centred like the design.
             let starts = Array(stride(from: 0, to: doses.count, by: 3))
-            VStack(spacing: 24) {
+            VStack(spacing: 16) {
                 ForEach(starts, id: \.self) { start in
-                    HStack(spacing: 48) {
+                    HStack(spacing: 40) {
                         ForEach(doses[start..<min(start + 3, doses.count)]) { dose in pill(dose) }
                     }
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
+            .padding(.vertical, 2)
         }
     }
 
@@ -299,7 +299,7 @@ struct NutritionView: View {
                     VStack(spacing: 4) {
                         Drop(full: i < store.cups(on: day), delay: Double(max(0, i - cupsBefore)) * 0.07, wave: goalHits, place: i)
                         // Adds up from left to right, so the last full drop says how much you've had.
-                        Text(Water.text(Double(i + 1) * size)).font(.system(size: 11, weight: .medium))
+                        Text(Water.text(Double(i + 1) * size)).font(.system(size: 10, weight: .medium))
                             .foregroundStyle(i < store.cups(on: day) ? theme.ink : theme.secondary)
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
@@ -356,13 +356,13 @@ struct PillDose<Details: View>: View {
             } label: {
                 ZStack {
                     CheckShape()
-                        .stroke(theme.notTaken, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        .stroke(theme.notTaken, style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round))
                     CheckShape().trim(from: 0, to: done ? 1 : 0)
-                        .stroke(theme.taken, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        .stroke(theme.taken, style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round))
                         .opacity(done ? 1 : 0)
                         .animation(.spring(duration: 0.45, bounce: 0.2).delay(done ? 0.08 : 0), value: done)
                 }
-                .frame(width: 24, height: 20)
+                .frame(width: 20, height: 17)
                 .hop(takes, height: 4)
                 .background { Burst(trigger: takes, color: theme.taken, radius: 32, dots: 10) }
                 .frame(width: 60, height: 44)
@@ -386,10 +386,10 @@ struct Drop: View {
     var body: some View {
         ZStack {
             DropShape().fill(theme.water)
-                .mask(alignment: .bottom) { Rectangle().frame(height: full ? 25 : 0) }
-            DropShape().stroke(theme.water, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                .mask(alignment: .bottom) { Rectangle().frame(height: full ? 21.5 : 0) }
+            DropShape().stroke(theme.water, style: StrokeStyle(lineWidth: 1.7, lineJoin: .round))
         }
-        .frame(width: 20, height: 25)
+        .frame(width: 17, height: 21.5)
         .animation(.spring(duration: 0.5, bounce: 0.1).delay(full ? delay : 0), value: full)
         .hop(fills, height: 7, delay: delay)
         .hop(wave, height: 12, delay: 0.45 + Double(place) * 0.06)

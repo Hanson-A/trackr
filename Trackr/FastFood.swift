@@ -131,7 +131,7 @@ struct DishRow: View {
                 .accessibilityLabel("Add \(dish.name), choose a size")
             }
         }
-        .frame(minHeight: 64)
+        .frame(minHeight: 52)
     }
 
     private var plus: some View {
