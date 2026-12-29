@@ -37,7 +37,7 @@ struct NutritionView: View {
         }
         .sheet(item: $food) { entry in
             Group {
-                if let item = entry.food { PortionSheet(food: item, meal: entry.slot, day: entry.day, old: entry) } else { FoodSheet(entry: entry) }
+                if entry.items != nil { MealBuilder(entry: entry) } else if let item = entry.food { PortionSheet(food: item, meal: entry.slot, day: entry.day, old: entry) } else { FoodSheet(entry: entry) }
             }
             .styled(store)
         }
@@ -108,7 +108,8 @@ struct NutritionView: View {
                         if !before.isEmpty { Button("Copy from the day before") { withAnimation { store.copy(before, to: day, meal: meal) } } }
                         if !entries.isEmpty {
                             if !isToday { Button("Copy to today") { store.copy(entries, to: store.today, meal: meal) } }
-                            Button("Save as a meal") { saving = SavedMeal(name: "", items: entries) }
+                            if entries.count > 1 { Button("Combine into one meal") { withAnimation { store.combine(entries, meal: meal, day: day) } } }
+                            Button("Save as a meal") { saving = SavedMeal(name: "", items: entries.flatMap { $0.items ?? [$0] }) }
                         }
                     } label: { Icon("more", size: 20).frame(width: 40, height: 44).contentShape(Rectangle()) }
                     .accessibilityLabel("Options for \(meal.label)")
@@ -122,7 +123,7 @@ struct NutritionView: View {
                         Icon(entry.kind.icon, size: 24).foregroundStyle(theme.listIcon)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(entry.name).font(.headline).lineLimit(1)
-                            if let amount = entry.amountText { Text(amount).font(.footnote).foregroundStyle(theme.secondary).lineLimit(1) }
+                            if let amount = entry.detail { Text(amount).font(.footnote).foregroundStyle(theme.secondary).lineLimit(1) }
                         }
                         Spacer(minLength: 8)
                         Text("\(entry.calories)").font(.headline)
@@ -132,6 +133,7 @@ struct NutritionView: View {
                 .buttonStyle(.plain)
                 .contextMenu {
                     if !isToday { Button("Copy to today") { store.copy([entry], to: store.today) } }
+                    if entry.items != nil { Button("Split into separate foods") { withAnimation { store.split(entry) } } }
                     if let item = entry.food { Button(store.isSaved(item) ? "Remove from saved" : "Save this food") { store.toggleSaved(item) } }
                     Button("Delete", role: .destructive) { withAnimation { store.data.foods.removeAll { $0.id == entry.id } } }
                 }

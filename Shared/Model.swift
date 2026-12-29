@@ -38,15 +38,16 @@ struct Medicine: Identifiable, Codable, Equatable {
 }
 
 enum FoodKind: String, Codable, CaseIterable, Identifiable {
-    case meal, snack, fruit, drink
+    case meal, fastFood, snack, fruit, drink
     var id: String { rawValue }
-    var label: String { rawValue.capitalized }
+    var label: String { self == .fastFood ? "Fast food" : rawValue.capitalized }
     var icon: String {
         switch self {
-        case .meal: return "burger"
-        case .snack: return "jar"
+        case .meal: return "bowl"
+        case .fastFood: return "burger"
+        case .snack: return "chips"
         case .fruit: return "apple"
-        case .drink: return "cup"
+        case .drink: return "soda"
         }
     }
 }
@@ -68,6 +69,8 @@ struct FoodEntry: Identifiable, Codable, Equatable {
     var food: FoodItem?
     var portion: Portion?
     var amount: Double?
+    /// The foods in a meal that was logged as one thing.
+    var items: [FoodEntry]?
 
     var nutrients: Nutrients {
         full ?? Nutrients(kcal: Double(calories), protein: Double(protein), carbs: Double(carbs), fat: Double(fat))
@@ -94,9 +97,43 @@ struct FoodEntry: Identifiable, Codable, Equatable {
         set(food.per100 * (portion.grams * amount / 100))
     }
 
+    /// Several foods as one line in the diary.
+    init(id: UUID = UUID(), name: String = "", items: [FoodEntry], meal: Meal, day: String) {
+        self.init(id: id, day: day, name: name.isEmpty ? Self.name(for: items) : name, kind: .meal, meal: meal)
+        self.items = items
+        set(items.reduce(Nutrients()) { $0 + $1.nutrients })
+    }
+
+    /// "Egg white and 2 more", for meals without a name.
+    static func name(for items: [FoodEntry]) -> String {
+        switch items.count {
+        case 0: return "Meal"
+        case 1: return items[0].name
+        case 2: return "\(items[0].name) and \(items[1].name.prefix(1).lowercased() + items[1].name.dropFirst())"
+        default: return "\(items[0].name) and \(items.count - 1) more"
+        }
+    }
+
+    /// The same food in a different amount.
+    func scaled(_ x: Double) -> FoodEntry {
+        var new = self
+        new.id = UUID()
+        new.amount = amount.map { $0 * x }
+        new.items = items.map { $0.map { $0.scaled(x) } }
+        new.set(nutrients * x)
+        return new
+    }
+
     var amountText: String? {
+        if let items { return items.count == 1 ? "1 food" : items.map(\.name).joined(separator: ", ") }
         guard let portion, let amount else { return nil }
         return portion.text(amount)
+    }
+
+    /// The line under the name: where it's from if it's off a menu, and how much.
+    var detail: String? {
+        guard food?.source == .menu, let brand = food?.brand else { return amountText }
+        return amountText == "1 serving" ? brand : [brand, amountText].compactMap { $0 }.joined(separator: ", ")
     }
 }
 
@@ -143,15 +180,36 @@ struct Portion: Codable, Equatable, Hashable {
     static let gram = Portion(label: "g", grams: 1)
     static let ounce = Portion(label: "oz", grams: 28.35)
 
+    var isWeight: Bool { self == .gram || self == .ounce }
+
+    private static let counted: Set<String> = ["cup", "slice", "piece", "serving", "scoop", "bowl", "can", "bottle", "bar"]
+
     func text(_ amount: Double) -> String {
-        let n = amount.formatted(.number.precision(.fractionLength(0...2)))
-        if self == .gram || self == .ounce { return "\(n) \(label)" }
-        return amount == 1 ? label : "\(n) x \(label.hasPrefix("1 ") ? String(label.dropFirst(2)) : label)"
+        if isWeight { return "\(amount.formatted(.number.precision(.fractionLength(0...2)))) \(label)" }
+        if amount == 1 { return label }
+        let n = Amount.text(amount)
+        guard label.hasPrefix("1 ") else { return "\(n) x \(label)" }
+        // "3⅓ cups" rather than "3⅓ x cup"
+        var words = label.dropFirst(2).split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard let first = words.first, Self.counted.contains(first) else { return "\(n) x \(label.dropFirst(2))" }
+        if amount > 1 { words[0] = first + "s" }
+        return "\(n) \(words.joined(separator: " "))"
+    }
+}
+
+/// Amounts the way a recipe writes them: 3⅓ instead of 3.33.
+enum Amount {
+    static let parts: [(value: Double, text: String)] = [(0.25, "¼"), (1.0 / 3, "⅓"), (0.5, "½"), (2.0 / 3, "⅔"), (0.75, "¾")]
+
+    static func text(_ n: Double) -> String {
+        let whole = n.rounded(.down)
+        if let part = parts.first(where: { abs(n - whole - $0.value) < 0.006 }) { return (whole > 0 ? "\(Int(whole))" : "") + part.text }
+        return n.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
     }
 }
 
 struct FoodItem: Codable, Equatable, Identifiable {
-    enum Source: String, Codable { case usda, openFoodFacts, mine }
+    enum Source: String, Codable { case usda, openFoodFacts, mine, menu }
     var id: String
     var name: String
     var brand: String?
@@ -161,8 +219,8 @@ struct FoodItem: Codable, Equatable, Identifiable {
     var source = Source.usda
     var isCommon: Bool?
 
-    /// Foods typed in by hand are per serving, so weighing them makes no sense.
-    var choices: [Portion] { source == .mine ? portions : portions + [.gram, .ounce] }
+    /// Foods typed in by hand or off a menu are per serving, so weighing them makes no sense.
+    var choices: [Portion] { source == .mine || source == .menu ? portions : portions + [.gram, .ounce] }
     var usual: Portion { portions.first ?? Portion(label: "100 g", grams: 100) }
 }
 
@@ -175,15 +233,18 @@ struct SavedMeal: Identifiable, Codable, Equatable {
 
     var perServing: Nutrients { items.reduce(Nutrients()) { $0 + $1.nutrients } * (1 / max(0.25, servings)) }
     var food: FoodItem {
-        FoodItem(id: "meal-" + id.uuidString, name: name, kind: .meal, per100: perServing,
+        FoodItem(id: Self.prefix + id.uuidString, name: name, kind: .meal, per100: perServing,
                  portions: [Portion(label: "1 serving", grams: 100)], source: .mine)
     }
+    static let prefix = "meal-"
 }
 
 struct WeightEntry: Codable, Equatable, Identifiable {
     var id: String { day }
     var day: String
     var kg: Double
+    /// Came from Apple Health, so it isn't sent back there.
+    var fromHealth: Bool?
 }
 
 struct Exercise: Identifiable, Codable, Equatable {
@@ -261,6 +322,9 @@ struct AppSettings: Codable, Equatable {
     var foodReminders: [Int] = []
     var focus = FocusSettings()
     var body = BodyInfo()
+    /// Shares with Apple Health, from this day on.
+    var health = false
+    var healthFrom: String?
 }
 
 /// What the goal calculator needs.
@@ -368,6 +432,8 @@ extension AppSettings {
         try read(.addBurned, &addBurned); try read(.weightInKg, &weightInKg)
         goalWeight = try c.decodeIfPresent(Double.self, forKey: .goalWeight)
         try read(.foodReminders, &foodReminders); try read(.focus, &focus); try read(.body, &body)
+        try read(.health, &health)
+        healthFrom = try c.decodeIfPresent(String.self, forKey: .healthFrom)
     }
 }
 

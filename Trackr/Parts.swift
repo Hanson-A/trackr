@@ -83,19 +83,22 @@ struct NumberField: View {
     @Environment(\.theme) private var theme
     @Binding var value: Double
     var decimals = false
+    /// Shows 3⅓ instead of 3.333.
+    var fractions = false
     @State private var text = ""
     @State private var before = 0.0
     @FocusState private var typing: Bool
 
-    init(value: Binding<Double>, decimals: Bool = true) {
+    init(value: Binding<Double>, decimals: Bool = true, fractions: Bool = false) {
         _value = value
+        self.fractions = fractions
         self.decimals = decimals
     }
     init(value: Binding<Int>) {
         _value = Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0) })
     }
 
-    private func show(_ number: Double) -> String { number == 0 ? "" : number.formatted(.number.grouping(.never)) }
+    private func show(_ number: Double) -> String { number == 0 ? "" : fractions ? Amount.text(number) : number.formatted(.number.grouping(.never)) }
 
     var body: some View {
         TextField("", text: $text,

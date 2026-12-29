@@ -90,6 +90,7 @@ struct RootView: View {
             store.now = Date()
             store.armFocus()
             if store.settings.showSteps { steps.start(for: store.now) }
+            if store.settings.health { Task { await steps.readHealth(store); await HealthSync.shared.readWeight(into: store) } }
         }
         .onOpenURL { url in
             if let to = AppTab(rawValue: url.host() ?? ""), tabs.contains(to) { adding = false; tab = to }
@@ -109,6 +110,7 @@ struct RootView: View {
             SharedFiles.write(store.data)
             WidgetCenter.shared.reloadAllTimelines()
             await Reminders.refresh(store.data)
+            await HealthSync.shared.sync(store.data)
         }
         .task {
             // Yesterday's total, for the days the app was closed at midnight.
@@ -117,8 +119,10 @@ struct RootView: View {
     }
 
     private func keepSteps(_ day: String) async {
-        guard store.data.steps[day] == nil, let date = Day.date(fromKey: day), let count = await StepCounter.count(on: date) else { return }
-        store.data.steps[day] = count
+        guard store.data.steps[day] == nil, let date = Day.date(fromKey: day) else { return }
+        let phone = await StepCounter.count(on: date)
+        let health = store.settings.health ? await HealthSync.shared.steps(on: date) : nil
+        if let most = [phone, health].compactMap({ $0 }).max() { store.data.steps[day] = most }
     }
 
     @ViewBuilder private var screen: some View {

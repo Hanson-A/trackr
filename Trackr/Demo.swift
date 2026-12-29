@@ -39,7 +39,7 @@ enum Demo {
                          "\(med.id.uuidString)-485": Date()]
         d.foods = [
             FoodEntry(name: "Tea", kind: .drink, calories: 30, carbs: 7, meal: .breakfast),
-            FoodEntry(name: "Burger and drink", kind: .meal, calories: 760, protein: 48, carbs: 80, fat: 27, meal: .lunch),
+            FoodEntry(name: "Burger and drink", kind: .fastFood, calories: 760, protein: 48, carbs: 80, fat: 27, meal: .lunch),
             FoodEntry(name: "Yogurt", kind: .snack, calories: 385, protein: 40, carbs: 30, fat: 12, meal: .breakfast),
             FoodEntry(name: "Apple", kind: .fruit, calories: 95, carbs: 25, meal: .snacks)
         ]

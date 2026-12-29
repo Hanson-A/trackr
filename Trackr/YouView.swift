@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct YouView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
+    @EnvironmentObject private var steps: StepCounter
+    @ObservedObject private var health = HealthSync.shared
     @State private var erasing = false
     @State private var opening = false
     @State private var opened: AppData? = nil
@@ -168,6 +170,15 @@ struct YouView: View {
     private var extras: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle(title: "Extras")
+            option("Share with Apple Health", "Sends the food, water, weight and workouts you log from today on, and reads your steps and weight.",
+                   Binding(get: { store.settings.health }, set: { on in
+                       store.data.settings.health = on
+                       health.problem = nil
+                       if on { Task { await health.turnOn(store); await steps.readHealth(store) } }
+                   }))
+            if let problem = health.problem { Text(problem).font(.footnote).padding(.bottom, 8) }
+            if let check = health.check { Text(check).font(.footnote).padding(.bottom, 8) }
+            Line()
             if store.settings.showNutrition {
                 option("Add calories I burn", "Raises the day's goal by an estimate from your steps and workouts.", $store.data.settings.addBurned)
                 Line()
@@ -200,9 +211,11 @@ struct YouView: View {
 
     private var info: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Everything you add stays on this phone. Deleting the app deletes it too.")
+            Text("Everything you add stays on this phone, and in Apple Health if you share it. Deleting the app deletes it too.")
                 .font(.footnote).foregroundStyle(theme.secondary)
             Text("Food data from the USDA food database and [Open Food Facts](https://openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).")
+                .font(.footnote).foregroundStyle(theme.secondary)
+            Text("Fast food numbers come from each chain's Canadian nutrition information. Menus change, and Trackr isn't connected to any of them.")
                 .font(.footnote).foregroundStyle(theme.secondary)
             Text("Exercise data by [RepDB (repdb.co)](https://repdb.co)")
                 .font(.footnote).foregroundStyle(theme.secondary)

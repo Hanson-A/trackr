@@ -75,8 +75,8 @@ struct SearchBox: View {
 // MARK: Finding food
 
 struct FoodPicker: View {
-    private enum Tab: Hashable { case recent, saved, meals }
-    private enum Tool: Identifiable { case scan, describe, quick, newMeal; var id: Self { self } }
+    private enum Tab: Hashable { case recent, saved, meals, fastFood }
+    private enum Tool: Identifiable { case scan, describe, quick, build, newMeal; var id: Self { self } }
 
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
@@ -86,6 +86,8 @@ struct FoodPicker: View {
     @State var meal: Meal
     /// When set, the food goes here instead of the diary.
     var onAdd: ((FoodEntry) -> Void)?
+    /// Stays open so several foods can go in one after the other.
+    var several = false
 
     @State private var query = ""
     @State private var found: [FoodItem] = []
@@ -96,6 +98,8 @@ struct FoodPicker: View {
     @State private var tool: Tool?
     @State private var chosen: FoodItem?
     @State private var editingMeal: SavedMeal?
+    @State private var menu: FastFood.Chain?
+    @State private var dishes: [FastFood.Dish] = []
     @State private var added: [String] = []
 
     var body: some View {
@@ -126,20 +130,26 @@ struct FoodPicker: View {
             let text = query
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
-            let list = await Task.detached { FoodList.shared.search(text) }.value
+            let (list, menus) = await Task.detached { (FoodList.shared.search(text), FastFood.search(text, limit: 60)) }.value
             guard !Task.isCancelled else { return }
             found = list
+            dishes = menus
+            allDishes = false
         }
         .sheet(item: $chosen) { food in
             PortionSheet(food: food, meal: meal, day: day, onSave: add).styled(store)
+        }
+        .sheet(item: $menu) { chain in
+            MenuSheet(chain: chain, meal: meal, day: day, single: onAdd != nil && !several, onSave: add).styled(store)
         }
         .sheet(item: $editingMeal) { saved in MealEditor(meal: saved).styled(store) }
         .sheet(item: $tool) { tool in
             Group {
                 switch tool {
                 case .scan: BarcodeSheet(meal: meal, day: day, onSave: add)
-                case .describe: DescribeSheet(meal: meal, day: day, onSave: add)
+                case .describe: DescribeSheet(meal: meal, day: day, onSave: add, oneMeal: onAdd == nil)
                 case .quick: FoodSheet(entry: FoodEntry(day: day, meal: meal), onSave: add)
+                case .build: MealBuilder(entry: FoodEntry(name: "", items: [], meal: meal, day: day), onSave: add)
                 case .newMeal: MealEditor(meal: SavedMeal())
                 }
             }
@@ -148,9 +158,10 @@ struct FoodPicker: View {
     }
 
     private func add(_ entry: FoodEntry) {
+        let entry = store.opened(entry)
         if let onAdd {
             onAdd(entry)
-            dismiss()
+            if several { added.append(entry.name) } else { dismiss() }
         } else {
             store.log(entry)
             added.append(entry.name)
@@ -166,8 +177,9 @@ struct FoodPicker: View {
                 toolButton("barcode", "Scan", .scan)
                 toolButton("sparkles", "Describe", .describe)
                 toolButton("edit", "Quick add", .quick)
+                if onAdd == nil { toolButton("bowl", "Build meal", .build) }
             }
-            Choices(options: [(Tab.recent, "Recent"), (.saved, "Saved"), (.meals, "Meals")], value: $tab)
+            Choices(options: [(Tab.recent, "Recent"), (.saved, "Saved"), (.meals, "Meals"), (.fastFood, "Fast food")], value: $tab)
             switch tab {
             case .recent:
                 let recent = store.recentFoods
@@ -187,6 +199,22 @@ struct FoodPicker: View {
                         add(FoodEntry(saved.food, portion: saved.food.usual, meal: meal, day: day))
                     }
                     .contextMenu { Button("Edit") { editingMeal = saved } }
+                }
+            case .fastFood:
+                list(FastFood.shared.chains) { chain in
+                    Button { menu = chain } label: {
+                        HStack(spacing: 14) {
+                            Icon("burger", size: 26).foregroundStyle(theme.listIcon)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(chain.name).font(.headline)
+                                Text("\(chain.dishes.count) items").font(.footnote).foregroundStyle(theme.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Icon("right", size: 18).foregroundStyle(theme.secondary)
+                        }
+                        .frame(minHeight: 64).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -218,12 +246,14 @@ struct FoodPicker: View {
                     list(own) { row($0) }
                 }
             }
+            if !dishes.isEmpty && !dishesLast { fastFood }
             if !found.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionTitle(title: "Foods")
                     list(found) { row($0) }
                 }
             }
+            if !dishes.isEmpty && dishesLast { fastFood }
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(title: "Brands", detail: "Open Food Facts")
                 if searching {
@@ -236,6 +266,24 @@ struct FoodPicker: View {
                 }
             }
             Button("Add it by hand") { tool = .quick }.buttonStyle(FlatButton(quiet: true, height: 48))
+        }
+    }
+
+    @State private var allDishes = false
+
+    /// Plain foods like "egg" list first. "Big Mac" lists the menus first.
+    private var dishesLast: Bool { found.first?.isCommon == true && !FastFood.shared.names(FoodList.words(query)) }
+
+    private var fastFood: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(title: "Fast food")
+            list(allDishes ? dishes : Array(dishes.prefix(4))) { dish in
+                DishRow(dish: dish) { chosen = dish.usual } add: { add(FoodEntry($0, portion: $0.usual, meal: meal, day: day)) }
+            }
+            if dishes.count > 4 && !allDishes {
+                Button("Show \(dishes.count - 4) more") { withAnimation { allDishes = true } }
+                    .buttonStyle(FlatButton(quiet: true, height: 48)).padding(.top, 8)
+            }
         }
     }
 
@@ -328,19 +376,24 @@ struct PortionSheet: View {
     /// The entry being changed, if it's already in the diary.
     var old: FoodEntry?
     var onSave: ((FoodEntry) -> Void)?
+    var addTitle = "Add"
     @State private var amount = 1.0
     @State private var portion = Portion.gram
     @State private var ready = false
+    /// Another size of the same menu item.
+    @State private var resized: FoodItem?
 
-    private var now: Nutrients { food.per100 * (portion.grams * amount / 100) }
+    private var item: FoodItem { resized ?? food }
+    private var sizes: [FoodItem] { FastFood.shared.sizes(of: food) }
+    private var now: Nutrients { item.per100 * (portion.grams * amount / 100) }
 
     var body: some View {
         VStack(spacing: 0) {
             SheetHeader(title: old == nil ? "Add food" : "Edit food") {
-                Button { store.toggleSaved(food); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
-                    Icon(store.isSaved(food) ? "star-on" : "star", size: 24).frame(width: 44, height: 44).contentShape(Rectangle())
+                Button { store.toggleSaved(item); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
+                    Icon(store.isSaved(item) ? "star-on" : "star", size: 24).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(Press()).accessibilityLabel(store.isSaved(food) ? "Remove from saved" : "Save this food")
+                .buttonStyle(Press()).accessibilityLabel(store.isSaved(item) ? "Remove from saved" : "Save this food")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
@@ -351,20 +404,18 @@ struct PortionSheet: View {
                             if let brand = food.brand { Text(brand).foregroundStyle(theme.secondary) }
                         }
                     }
-                    HStack(spacing: 12) {
-                        NumberField(value: $amount)
-                            .multilineTextAlignment(.center).font(.title3.bold())
-                            .frame(width: 96, height: 56)
-                            .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
-                            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(theme.outline, lineWidth: outlineWidth) }
-                            .accessibilityLabel("Amount")
+                    VStack(spacing: 12) {
                         Menu {
-                            ForEach(food.choices, id: \.self) { choice in Button(title(choice)) { pick(choice) } }
+                            if sizes.count > 1 {
+                                ForEach(sizes) { size in Button("\(size.usual.label), \(Int(size.per100.kcal.rounded())) Cals") { resized = size; portion = size.usual } }
+                            } else {
+                                ForEach(food.choices, id: \.self) { choice in Button(title(choice)) { pick(choice) } }
+                            }
                         } label: {
                             HStack {
                                 Text(title(portion)).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
                                 Spacer(minLength: 4)
-                                Icon("down", size: 16)
+                                if max(sizes.count, food.choices.count) > 1 { Icon("down", size: 16) }
                             }
                             .foregroundStyle(theme.ink)
                             .padding(.horizontal, 18)
@@ -372,7 +423,8 @@ struct PortionSheet: View {
                             .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
                             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(theme.outline, lineWidth: outlineWidth) }
                         }
-                        .accessibilityLabel("Portion, \(title(portion))")
+                        .accessibilityLabel(sizes.count > 1 ? "Size, \(title(portion))" : "Portion, \(title(portion))")
+                        AmountRow(amount: $amount, weighed: portion.isWeight)
                     }
                     if onSave == nil || old != nil { MealChoices(meal: $meal) }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -382,7 +434,7 @@ struct PortionSheet: View {
                     }
                     .animation(.snappy, value: now)
                     NutrientLines(n: now)
-                    Button(old == nil ? "Add" : "Save") { save() }.buttonStyle(FlatButton()).accessibilityIdentifier("save-food")
+                    Button(old == nil ? addTitle : "Save") { save() }.buttonStyle(FlatButton()).accessibilityIdentifier("save-food")
                         .disabled(amount <= 0).opacity(amount > 0 ? 1 : 0.4)
                     if let old {
                         Button("Delete", role: .destructive) {
@@ -391,7 +443,9 @@ struct PortionSheet: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    if food.source != .mine {
+                    if let source = FastFood.shared.source(of: food), food.source == .menu {
+                        Text(source).font(.footnote).foregroundStyle(theme.secondary)
+                    } else if food.source != .mine {
                         Text(food.source == .usda ? "From the USDA food database." : "From Open Food Facts, where anyone can add products. Check it against the label.")
                             .font(.footnote).foregroundStyle(theme.secondary)
                     }
@@ -425,10 +479,69 @@ struct PortionSheet: View {
     }
 
     private func save() {
-        var entry = FoodEntry(food, portion: portion, amount: amount, meal: meal, day: old?.day ?? day)
+        var entry = FoodEntry(item, portion: portion, amount: amount, meal: meal, day: old?.day ?? day)
         if let old { entry.id = old.id }
         if let onSave, old == nil { onSave(entry) } else { store.log(entry) }
         dismiss()
+    }
+}
+
+/// How many: a number to type, one more or less, and the fractions recipes use.
+struct AmountRow: View {
+    @Environment(\.theme) private var theme
+    @Binding var amount: Double
+    /// Grams and ounces go up in bigger steps and don't need thirds.
+    var weighed = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                step("minus", "Less") { amount = max(0, amount - (weighed ? 10 : 1)) }
+                NumberField(value: $amount, fractions: !weighed)
+                    .multilineTextAlignment(.center).font(.title2.bold())
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
+                    .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(theme.outline, lineWidth: outlineWidth) }
+                    .accessibilityLabel("Amount")
+                step("plus", "More") { amount += weighed ? 10 : 1 }
+            }
+            if !weighed {
+                HStack(spacing: 8) {
+                    ForEach(Amount.parts, id: \.text) { part in
+                        let on = abs(amount - amount.rounded(.down) - part.value) < 0.006
+                        Button { set(on ? 0 : part.value) } label: {
+                            Text(part.text).font(.title3.weight(.medium))
+                                .foregroundStyle(on ? theme.onHighlight : theme.ink)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(on ? theme.highlight : theme.surface, in: Capsule())
+                                .overlay { Capsule().strokeBorder(on && theme.isDark ? theme.highlight : theme.outline, lineWidth: outlineWidth) }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("And \(part.text)").accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+            }
+        }
+    }
+
+    private func set(_ part: Double) {
+        closeKeyboard()
+        withAnimation(.snappy) { amount = amount.rounded(.down) + part }
+    }
+
+    private func step(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button { closeKeyboard(); withAnimation(.snappy, action); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
+            Icon(icon, size: 22).frame(width: 56, height: 56)
+                .background(theme.surface, in: Circle())
+                .overlay { Circle().strokeBorder(theme.outline, lineWidth: outlineWidth) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(Press()).accessibilityLabel(label)
+    }
+
+    private func closeKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 
@@ -572,6 +685,8 @@ struct DescribeSheet: View {
     var meal: Meal
     var day: String
     var onSave: (FoodEntry) -> Void
+    /// Offers to keep the foods together.
+    var oneMeal = true
     @State private var text = ""
     @State private var parts: [MealReader.Part] = []
     @State private var reading = false
@@ -612,6 +727,13 @@ struct DescribeSheet: View {
                             dismiss()
                         }
                         .buttonStyle(FlatButton()).disabled(ready.isEmpty).opacity(ready.isEmpty ? 0.4 : 1)
+                        if ready.count > 1 && oneMeal {
+                            Button("Add as one meal") {
+                                onSave(FoodEntry(items: ready, meal: meal, day: day))
+                                dismiss()
+                            }
+                            .buttonStyle(FlatButton(quiet: true))
+                        }
                     }
                 }
                 .padding(24)
@@ -694,11 +816,102 @@ private struct ChangePart: View {
 }
 
 extension PortionSheet {
-    init(food: FoodItem, meal: Meal, day: String, start: (Portion, Double), onSave: @escaping (FoodEntry) -> Void) {
-        self.init(food: food, meal: meal, day: day, old: nil, onSave: onSave)
+    init(food: FoodItem, meal: Meal, day: String, start: (Portion, Double), addTitle: String = "Add", onSave: @escaping (FoodEntry) -> Void) {
+        self.init(food: food, meal: meal, day: day, old: nil, onSave: onSave, addTitle: addTitle)
         _portion = State(initialValue: start.0)
         _amount = State(initialValue: start.1)
         _ready = State(initialValue: true)
+    }
+}
+
+// MARK: A meal with several foods
+
+/// One diary line made of as many foods as you like, each with its own amount.
+struct MealBuilder: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.theme) private var theme
+    @State var entry: FoodEntry
+    var onSave: ((FoodEntry) -> Void)?
+    @State private var name = ""
+    @State private var items: [FoodEntry] = []
+    @State private var ready = false
+    @State private var adding = false
+    @State private var changing: FoodEntry?
+    @State private var keep = false
+
+    private var exists: Bool { store.data.foods.contains { $0.id == entry.id } }
+    private var total: Nutrients { items.reduce(Nutrients()) { $0 + $1.nutrients } }
+
+    var body: some View {
+        SheetFrame(title: exists ? "Edit meal" : "Build a meal",
+                   saveLabel: items.isEmpty ? "Add meal" : "\(exists ? "Save" : "Add meal"), \(Int(total.kcal.rounded()).formatted()) Cals",
+                   canSave: !items.isEmpty, save: save,
+                   delete: exists ? { store.data.foods.removeAll { $0.id == entry.id } } : nil) {
+            Field(title: "Name (optional)", prompt: items.isEmpty ? "Egg white sandwich" : FoodEntry.name(for: items), text: $name)
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: "Foods", detail: items.isEmpty ? nil : "\(items.count)")
+                ForEach(items) { item in
+                    HStack(spacing: 14) {
+                        Button { changing = item } label: {
+                            HStack(spacing: 14) {
+                                Icon(item.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(item.name).font(.headline).multilineTextAlignment(.leading)
+                                    Text([item.detail, "\(item.calories) Cals"].compactMap { $0 }.joined(separator: ", "))
+                                        .font(.footnote).foregroundStyle(theme.secondary).multilineTextAlignment(.leading)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityHint("Changes the amount")
+                        Button { withAnimation { items.removeAll { $0.id == item.id } } } label: {
+                            Icon("close", size: 16).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Remove \(item.name)")
+                    }
+                    .frame(minHeight: 60)
+                    Line()
+                }
+                Button { adding = true } label: { Label { Text("Add food") } icon: { Icon("plus", size: 18) } }
+                    .buttonStyle(FlatButton(quiet: true, height: 48)).padding(.top, 8)
+            }
+            if !items.isEmpty { NutrientLines(n: total) }
+            MealChoices(meal: Binding(get: { entry.slot }, set: { entry.meal = $0 }))
+            if !exists { Toggle("Keep in my meals", isOn: $keep).font(.headline) }
+        }
+        .onAppear {
+            guard !ready else { return }
+            ready = true
+            items = entry.items ?? []
+            name = entry.name == FoodEntry.name(for: items) ? "" : entry.name
+        }
+        .sheet(isPresented: $adding) {
+            FoodPicker(title: "Add to meal", day: entry.day, meal: entry.slot, onAdd: { items += $0.items ?? [$0] }, several: true).styled(store)
+        }
+        .sheet(item: $changing) { item in
+            Group {
+                if let food = item.food {
+                    PortionSheet(food: food, meal: entry.slot, day: entry.day, start: (item.portion ?? food.usual, item.amount ?? 1), addTitle: "Done") { replace(item, $0) }
+                } else {
+                    FoodSheet(entry: item) { replace(item, $0) }
+                }
+            }
+            .styled(store)
+        }
+    }
+
+    private func replace(_ old: FoodEntry, _ new: FoodEntry) {
+        guard let i = items.firstIndex(where: { $0.id == old.id }) else { return }
+        var new = new
+        new.id = old.id
+        items[i] = new
+    }
+
+    private func save() {
+        let made = FoodEntry(id: entry.id, name: name.trimmingCharacters(in: .whitespaces), items: items, meal: entry.slot, day: entry.day)
+        if keep { store.data.savedMeals.insert(SavedMeal(name: made.name, items: items), at: 0) }
+        if let onSave, !exists { onSave(made) } else { store.log(made) }
     }
 }
 
@@ -724,7 +937,7 @@ struct MealEditor: View {
                         Icon(item.kind.icon, size: 24).foregroundStyle(theme.listIcon)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(item.name).font(.headline)
-                            Text([item.amountText, "\(item.calories) Cals"].compactMap { $0 }.joined(separator: ", "))
+                            Text([item.detail, "\(item.calories) Cals"].compactMap { $0 }.joined(separator: ", "))
                                 .font(.footnote).foregroundStyle(theme.secondary)
                         }
                         Spacer(minLength: 0)
@@ -748,7 +961,7 @@ struct MealEditor: View {
             }
         }
         .sheet(isPresented: $adding) {
-            FoodPicker(title: "Add to meal", day: store.today, meal: .snacks) { entry in meal.items.append(entry) }.styled(store)
+            FoodPicker(title: "Add to meal", day: store.today, meal: .snacks, onAdd: { meal.items += $0.items ?? [$0] }, several: true).styled(store)
         }
     }
 

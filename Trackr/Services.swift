@@ -12,6 +12,8 @@ final class StepCounter: ObservableObject {
     private let pedometer = CMPedometer()
     private var day = ""
     fileprivate var shared = 0
+    /// Today's steps in Apple Health, which can include a watch.
+    private var health = 0
 
     func start(for date: Date) {
         guard !Demo.on else { steps = 6480; return }
@@ -21,11 +23,23 @@ final class StepCounter: ObservableObject {
         guard key != day, !blocked else { return }
         day = key
         steps = 0
+        health = 0
         pedometer.stopUpdates()
         pedometer.startUpdates(from: Calendar.current.startOfDay(for: date)) { [weak self] result, _ in
             guard let count = result?.numberOfSteps.intValue else { return }
-            Task { @MainActor in self?.steps = count; self?.share(key, count) }
+            Task { @MainActor in
+                guard let self else { return }
+                self.steps = max(count, self.health)
+                self.share(key, self.steps)
+            }
         }
+    }
+
+    /// Whichever has counted more is the one you were wearing.
+    func readHealth(_ store: Store) async {
+        guard !Demo.on, store.settings.health, store.settings.showSteps, let count = await HealthSync.shared.steps(on: store.now) else { return }
+        health = count
+        if count > steps { steps = count; share(store.today, count) }
     }
 }
 

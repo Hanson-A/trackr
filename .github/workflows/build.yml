@@ -31,7 +31,8 @@ jobs:
           cp -R build/Build/Products/Release-iphoneos/Trackr.app Payload/
           # A placeholder signature that says the app and its widgets share a folder. iloader replaces it.
           codesign -f -s - --entitlements Shared/Trackr.entitlements Payload/Trackr.app/PlugIns/TrackrWidgets.appex
-          codesign -f -s - --entitlements Shared/Trackr.entitlements Payload/Trackr.app
+          codesign -f -s - --entitlements Trackr/Trackr.entitlements Payload/Trackr.app
+          codesign -d --entitlements - Payload/Trackr.app
           codesign -d --entitlements - Payload/Trackr.app/PlugIns/TrackrWidgets.appex
           zip -qry Trackr.ipa Payload
           file Payload/Trackr.app/Trackr
