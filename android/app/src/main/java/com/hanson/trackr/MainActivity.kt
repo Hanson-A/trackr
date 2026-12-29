@@ -125,7 +125,7 @@ private fun BottomBar(tab: Tab, tabs: List<Tab>, haze: HazeState, modifier: Modi
                     val color = if (on) theme.accentText else theme.ink
                     Column(Modifier.size(width, 62.dp).semantics { selected = on }.tap(scale = 0.92f) { pick(item) },
                         Arrangement.spacedBy(1.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                        val food = item == Tab.Health && settings.showNutrition
+                        val food = item == Tab.Health && Store.data.settings.showNutrition
                         Icon(if (food) "apple" else item.icon, 30.dp, color)
                         T(if (food) "Nutrition" else item.name, Type.tiny, color)
                     }
