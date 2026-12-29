@@ -389,7 +389,8 @@ struct FocusClock: View {
     var state: FocusAttributes.ContentState
     var body: some View {
         if let left = state.pausedLeft {
-            Text(String(format: "%d:%02d", Int(left) / 60, Int(left) % 60))
+            let whole = Int(left.rounded(.up))
+            Text(String(format: "%d:%02d", whole / 60, whole % 60))
         } else {
             Text(timerInterval: state.start...state.end, countsDown: true, showsHours: false)
         }

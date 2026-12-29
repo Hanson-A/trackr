@@ -3,6 +3,10 @@
 name: Screenshots
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Run just these tests, like testCBarcode testHOldDataSurvives
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -21,13 +25,16 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO AD_HOC_CODE_SIGNING_ALLOWED=YES 2>&1 | tee build.log | grep -E "error:|warning: .*(swift|unre)|BUILD|SUCCEEDED|FAILED"
       - name: Use the app like a person
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and 'Pro Max' in x['name']][-1])")
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 1:52 --batteryState charged --batteryLevel 100
           mkdir shots
-          xcodebuild test-without-building -project Trackr.xcodeproj -scheme Taps -derivedDataPath build \
+          PICK=(); for t in $ONLY; do PICK+=("-only-testing:TrackrUITests/Taps/$t"); done
+          xcodebuild test-without-building "${PICK[@]}" -project Trackr.xcodeproj -scheme Taps -derivedDataPath build \
             -destination "id=$ID" -resultBundlePath taps.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|SUCCEEDED|FAILED" || true
           xcrun xcresulttool export attachments --path taps.xcresult --output-path raw || true
           python3 - <<'P'

@@ -106,11 +106,16 @@ enum OpenFoodFacts {
         guard let name = (p["product_name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
               let n = p["nutriments"] as? [String: Any] else { return nil }
         guard let kcal = number(n["energy-kcal_100g"]) ?? number(n["energy_100g"]).map({ $0 / 4.184 }), kcal >= 0, kcal <= 950 else { return nil }
-        let brand = (p["brands"] as? [String])?.first ?? (p["brands"] as? String)?.split(separator: ",").first.map(String.init)
+        let rawBrand = (p["brands"] as? [String])?.first ?? (p["brands"] as? String)?.split(separator: ",").first.map(String.init)
+        // Search results write brands as "xx:cristie".
+        let brand = rawBrand.map { text -> String in
+            guard let colon = text.firstIndex(of: ":"), text.distance(from: text.startIndex, to: colon) == 2 else { return text }
+            return text[text.index(after: colon)...].replacingOccurrences(of: "-", with: " ").capitalized
+        }
         var portions: [Portion] = []
         if let grams = number(p["serving_quantity"]), grams > 0, grams < 2000 {
             let size = (p["serving_size"] as? String)?.trimmingCharacters(in: .whitespaces) ?? "\(grams.formatted()) g"
-            portions.append(Portion(label: "1 serving (\(size))", grams: grams))
+            portions.append(Portion(label: size.lowercased().contains("serving") ? size : "1 serving (\(size))", grams: grams))
         }
         portions.append(Portion(label: "100 g", grams: 100))
         let tags = (p["categories_tags"] as? [String] ?? []).joined(separator: " ")

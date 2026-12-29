@@ -310,4 +310,18 @@ final class Taps: XCTestCase {
         sleep(1)
         shot("task-form")
     }
+
+    func testHOldDataSurvives() {
+        open("-old", "yes")
+        XCTAssertTrue(app.staticTexts["Old routine"].exists)
+        app.tabBars.buttons["Nutrition"].tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["Cup 3, full"].exists)
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Old lunch"].exists)
+        shot("old-nutrition")
+        app.tabBars.buttons["Workouts"].tap()
+        sleep(1)
+        XCTAssertTrue(app.staticTexts["Old push day"].exists)
+    }
 }

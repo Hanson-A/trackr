@@ -8,8 +8,17 @@ enum Demo {
     static var tab: AppTab { AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .today }
     static var sheet: String { on ? UserDefaults.standard.string(forKey: "sheet") ?? "" : "" }
 
+    /// A file written by version 0.4, to check that updating keeps everything.
+    private static let old = #"""
+    {"items":[{"id":"6F1D3C5E-0B1A-4C57-9C57-0A1B2C3D4E5F","title":"Old routine","note":"","isRoutine":true,"weekdays":[1,2,3,4,5,6,7],"day":"2026-12-20","minutes":600,"remind":false}],"medicines":[],"foods":[{"id":"6F1D3C5E-0B1A-4C57-9C57-0A1B2C3D4E60","day":"TODAY","name":"Old lunch","kind":"meal","calories":640,"protein":30,"carbs":70,"fat":20}],"routines":[{"id":"6F1D3C5E-0B1A-4C57-9C57-0A1B2C3D4E61","name":"Old push day","exercises":[{"id":"6F1D3C5E-0B1A-4C57-9C57-0A1B2C3D4E62","name":"Chest Press (Machine)","sets":3}],"weekdays":[]}],"workouts":[{"id":"6F1D3C5E-0B1A-4C57-9C57-0A1B2C3D4E63","name":"Old push day","start":820000000,"end":820003000,"exercises":[{"id":"6F1D3C5E-0B1A-4C57-9C57-0A1B2C3D4E64","name":"Chest Press (Machine)","sets":[{"id":"6F1D3C5E-0B1A-4C57-9C57-0A1B2C3D4E65","weight":130,"reps":12,"done":true}]}]}],"done":{},"moved":{},"water":{"TODAY":3},"settings":{"name":"Hanson","theme":"dark","showNutrition":true,"showMedicine":true,"showWater":true,"showSteps":true,"showWorkouts":true,"calorieGoal":2500,"proteinGoal":150,"carbsGoal":250,"fatGoal":80,"waterGoal":8,"stepGoal":8000,"restSeconds":90}}
+    """#
+
     static var data: AppData {
         var d = AppData()
+        if UserDefaults.standard.string(forKey: "old") != nil {
+            let text = old.replacingOccurrences(of: "TODAY", with: Day.key(Date()))
+            return (try? JSONDecoder().decode(AppData.self, from: Data(text.utf8))) ?? d
+        }
         guard UserDefaults.standard.string(forKey: "empty") == nil else { return d }
         let today = Day.key(Date())
         let everyDay = Set(1...7)
