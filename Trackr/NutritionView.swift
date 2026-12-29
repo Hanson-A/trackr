@@ -17,6 +17,8 @@ struct NutritionView: View {
     @State private var goals = false
     @State private var weighing = false
     @State private var choosingDay = false
+    @State private var changing: Medicine? = nil
+    @State private var deleting: Medicine? = nil
     @State private var showLeft = false
     @State private var burned = 0
 
@@ -47,6 +49,8 @@ struct NutritionView: View {
         }
         .sheet(item: $picking) { meal in FoodPicker(day: day, meal: meal).styled(store) }
         .sheet(item: $saving) { meal in MealEditor(meal: meal).styled(store) }
+        .sheet(item: $changing) { medicine in MedicineSheet(medicine: medicine).styled(store) }
+        .deletes($deleting, store)
         .sheet(isPresented: $stats) { FoodStats().styled(store) }
         .sheet(isPresented: $goals) { GoalSheet().styled(store) }
         .sheet(isPresented: $weighing) { WeightSheet().styled(store).presentationDetents([.medium]) }
@@ -322,9 +326,18 @@ struct NutritionView: View {
             shown = dose
         } log: {
             store.toggle(dose)
+        } edit: {
+            changing = medicine(of: dose)
+        } delete: {
+            deleting = medicine(of: dose)
         } details: {
             details(dose)
         }
+    }
+
+    private func medicine(of dose: DayRow) -> Medicine? {
+        guard case .medicine(let id) = dose.source else { return nil }
+        return store.data.medicines.first { $0.id == id }
     }
 
     private func isShown(_ dose: DayRow) -> Binding<Bool> {
@@ -394,6 +407,8 @@ struct PillDose<Details: View>: View {
     @Binding var isShown: Bool
     var show: () -> Void
     var log: () -> Void
+    var edit: () -> Void
+    var delete: () -> Void
     @ViewBuilder var details: Details
     @State private var takes = 0
 
@@ -405,6 +420,10 @@ struct PillDose<Details: View>: View {
             .buttonStyle(Press())
             .accessibilityLabel("Medicine at \(time)")
             .accessibilityHint("Shows which medicine it is")
+            .contextMenu {
+                Button("Edit dose and times", action: edit)
+                Button("Delete", role: .destructive, action: delete)
+            }
             .popover(isPresented: $isShown) { details }
             Button {
                 if !done { takes += 1 }

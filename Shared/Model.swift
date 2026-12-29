@@ -719,6 +719,22 @@ extension AppData {
         return out.sorted { ($0.minutes ?? 0) < ($1.minutes ?? 0) }
     }
 
+    /// Adds a medicine or changes one. A dose already taken today stays taken when its time moves.
+    mutating func save(_ medicine: Medicine, today: String) {
+        guard let i = medicines.firstIndex(where: { $0.id == medicine.id }) else { return medicines.append(medicine) }
+        let old = medicines[i].times.sorted(), new = medicine.times.sorted()
+        if old != new, old.count == new.count {
+            let ticks = done[today] ?? [:], later = moved[today] ?? [:]
+            for from in old { done[today]?["\(medicine.id.uuidString)-\(from)"] = nil; moved[today]?["\(medicine.id.uuidString)-\(from)"] = nil }
+            for (from, to) in zip(old, new) {
+                if let at = ticks["\(medicine.id.uuidString)-\(from)"] { done[today, default: [:]]["\(medicine.id.uuidString)-\(to)"] = at }
+                // A time put off with Later only makes sense for the time it had.
+                if from == to, let at = later["\(medicine.id.uuidString)-\(from)"] { moved[today, default: [:]]["\(medicine.id.uuidString)-\(to)"] = at }
+            }
+        }
+        medicines[i] = medicine
+    }
+
     func planned(on day: String) -> Nutrients {
         plannedFoods.filter { $0.day == day }.reduce(Nutrients()) { $0 + $1.nutrients }
     }

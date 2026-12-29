@@ -231,6 +231,10 @@ struct MedicineSheet: View {
         SheetFrame(title: exists ? "Edit medicine" : "New medicine", saveLabel: exists ? "Save" : "Add medicine",
                    canSave: !trimmed(medicine.name).isEmpty,
                    save: save, delete: exists ? { store.data.medicines.removeAll { $0.id == medicine.id } } : nil) {
+            if !exists && !store.data.medicines.isEmpty {
+                MedicineList()
+                Text("Add another").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            }
             Field(title: "Name", prompt: "Medicine name", text: $medicine.name)
             Field(title: "Dose", prompt: "1 capsule", text: $medicine.dose)
             VStack(alignment: .leading, spacing: 12) {
@@ -262,12 +266,60 @@ struct MedicineSheet: View {
         medicine.name = trimmed(medicine.name)
         medicine.dose = trimmed(medicine.dose)
         medicine.times = Array(Set(medicine.times)).sorted()
-        if let i = store.data.medicines.firstIndex(where: { $0.id == medicine.id }) {
-            store.data.medicines[i] = medicine
-        } else {
-            store.data.medicines.append(medicine)
-        }
+        store.data.save(medicine, today: store.today)
         if medicine.remind { Task { _ = await Reminders.ask(); await Reminders.refresh(store.data) } }
+    }
+}
+
+/// The medicines you already have, to change or delete.
+struct MedicineList: View {
+    @EnvironmentObject private var store: Store
+    @Environment(\.theme) private var theme
+    @State private var editing: Medicine?
+    @State private var deleting: Medicine?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: "Your medicines", detail: "\(store.data.medicines.count)")
+            ForEach(store.data.medicines) { medicine in
+                HStack(spacing: 4) {
+                    Button { editing = medicine } label: {
+                        HStack(spacing: 14) {
+                            Icon("pill", size: 26).foregroundStyle(theme.listIcon)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(medicine.name).font(.headline).multilineTextAlignment(.leading)
+                                Text(([medicine.dose] + medicine.times.sorted().map(Day.time)).filter { !$0.isEmpty }.joined(separator: ", "))
+                                    .font(.footnote).foregroundStyle(theme.secondary).multilineTextAlignment(.leading)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 50).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityHint("Changes the dose or times")
+                    Menu {
+                        Button("Edit") { editing = medicine }
+                        Button("Delete", role: .destructive) { deleting = medicine }
+                    } label: { Icon("dots", size: 20).frame(width: 40, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("Options for \(medicine.name)")
+                }
+                Line()
+            }
+        }
+        .sheet(item: $editing) { medicine in MedicineSheet(medicine: medicine).styled(store) }
+        .deletes($deleting, store)
+    }
+}
+
+extension View {
+    /// Asks first, because a medicine takes its reminders with it.
+    func deletes(_ medicine: Binding<Medicine?>, _ store: Store) -> some View {
+        confirmationDialog("Delete \(medicine.wrappedValue?.name ?? "this medicine")?",
+                           isPresented: Binding(get: { medicine.wrappedValue != nil }, set: { if !$0 { medicine.wrappedValue = nil } }),
+                           titleVisibility: .visible, presenting: medicine.wrappedValue) { one in
+            Button("Delete", role: .destructive) { withAnimation(.snappy) { store.data.medicines.removeAll { $0.id == one.id } } }
+        } message: { one in
+            Text(one.times.count > 1 ? "All \(one.times.count) of its times and reminders go too." : "Its reminder goes too.")
+        }
     }
 }
 

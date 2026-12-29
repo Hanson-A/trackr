@@ -407,6 +407,42 @@ final class Taps: XCTestCase {
         XCTAssertTrue(app.staticTexts["Health has 1270 Cals and 1250 ml today"].waitForExistence(timeout: 8), "the food and water should be in Apple Health")
     }
 
+    /// Holds a pill to change it, uses the list on the add page, then deletes it.
+    func testTMedicine() {
+        open("-tab", "nutrition")
+        let pill = app.buttons["Medicine at 8:05 AM"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 4))
+        pill.press(forDuration: 1.2); sleep(1)
+        shot("med-hold")
+        app.buttons["Edit dose and times"].tap(); sleep(1)
+        shot("med-edit")
+        let dose = app.textFields["Dose"].firstMatch
+        dose.tap(); dose.typeText(" twice")
+        app.buttons["Remove time 2"].tap()
+        app.buttons["Save"].firstMatch.tap(); sleep(2)
+        XCTAssertFalse(app.buttons["Medicine at 11:58 PM"].exists, "its second time is gone")
+        XCTAssertTrue(app.buttons["Taken"].firstMatch.exists, "the dose already taken stays taken")
+        app.buttons["Add"].firstMatch.tap(); sleep(1)
+        app.buttons["Medicine"].firstMatch.tap(); sleep(1)
+        shot("med-list")
+        XCTAssertTrue(app.staticTexts["1 capsule twice, 8:05 AM"].exists, "the list shows the new dose")
+        app.buttons["Options for Medicine name"].tap(); sleep(1)
+        shot("med-options")
+        app.buttons["Edit"].firstMatch.tap(); sleep(1)
+        let name = app.textFields["Name"].allElementsBoundByIndex.last { $0.isHittable }!
+        name.tap(); name.typeText(" plus")
+        app.buttons["Save"].firstMatch.tap(); sleep(2)
+        XCTAssertTrue(app.staticTexts["Medicine name plus"].exists)
+        app.buttons["Options for Medicine name plus"].tap(); sleep(1)
+        app.buttons["Delete"].firstMatch.tap(); sleep(1)
+        shot("med-delete")
+        app.buttons["Delete"].allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(2)
+        XCTAssertFalse(app.staticTexts["Medicine name plus"].exists)
+        shot("med-empty")
+        app.swipeDown(velocity: .fast); sleep(1)
+        XCTAssertFalse(app.buttons["Taken"].exists, "no pill left")
+    }
+
     /// The pictures in the guide for friends.
     func testSGuide() {
         let g = ["-guide", "yes"]
