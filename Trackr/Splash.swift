@@ -51,10 +51,10 @@ struct SplashFrame {
         let lilac = Color(hex: 0xC9B3FF), lemon = Color(hex: 0xD2FF52), ink = Color(hex: 0x211A33)
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(lilac))
 
-        // The logo is 156 points across, about the size the icon has when it zooms open.
+        // The logo is 104 points across, a little bigger than the icon on the Home Screen.
         var logo = context
         logo.translateBy(x: size.width / 2, y: size.height / 2)
-        logo.scaleBy(x: scale * 156 / 624, y: scale * 156 / 624)
+        logo.scaleBy(x: scale * 104 / 624, y: scale * 104 / 624)
         if fill > 0 {
             let r = 290 * fill
             logo.fill(Path(ellipseIn: CGRect(x: -r, y: -r, width: r * 2, height: r * 2)), with: .color(lemon))
