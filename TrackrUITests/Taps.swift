@@ -236,7 +236,7 @@ final class Taps: XCTestCase {
         shot("meal-diary")
         let line = starting("Egg white and white bread")
         XCTAssertTrue(line.exists, "the meal should be one line")
-        line.press(forDuration: 1.2)
+        line.tap()
         sleep(1)
         shot("meal-menu")
         app.buttons["Split into separate foods"].tap()

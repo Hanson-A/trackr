@@ -133,7 +133,7 @@ struct NutritionView: View {
                 .buttonStyle(.plain)
                 .contextMenu {
                     if !isToday { Button("Copy to today") { store.copy([entry], to: store.today) } }
-                    if entry.items != nil { Button("Split into separate foods") { withAnimation { store.split(entry) } } }
+                    if entry.items != nil { Button("Split into separate foods") { withAnimation { store.split(id: entry.id) } } }
                     if let item = entry.food { Button(store.isSaved(item) ? "Remove from saved" : "Save this food") { store.toggleSaved(item) } }
                     Button("Delete", role: .destructive) { withAnimation { store.data.foods.removeAll { $0.id == entry.id } } }
                 }

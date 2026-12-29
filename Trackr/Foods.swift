@@ -334,8 +334,9 @@ extension Store {
         data.foods.append(FoodEntry(items: entries.flatMap { $0.items ?? [$0] }, meal: meal, day: day))
     }
 
-    func split(_ entry: FoodEntry) {
-        guard let items = entry.items, let i = data.foods.firstIndex(where: { $0.id == entry.id }) else { return }
+    func split(id: UUID) {
+        guard let i = data.foods.firstIndex(where: { $0.id == id }), let items = data.foods[i].items else { return }
+        let entry = data.foods[i]
         data.foods.replaceSubrange(i...i, with: items.map { item in
             var new = item
             new.id = UUID(); new.day = entry.day; new.meal = entry.slot

@@ -130,7 +130,11 @@ struct FoodPicker: View {
             let text = query
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
-            let (list, menus) = await Task.detached { (FoodList.shared.searchLoosely(text), FastFood.search(text, limit: 60)) }.value
+            let (list, menus) = await Task.detached {
+                let menus = FastFood.search(text, limit: 60)
+                // Only guess when nothing has all the words, or "big mac" finds mackerel.
+                return (menus.isEmpty ? FoodList.shared.searchLoosely(text) : FoodList.shared.search(text), menus)
+            }.value
             guard !Task.isCancelled else { return }
             found = list
             dishes = menus
@@ -830,6 +834,7 @@ extension PortionSheet {
 struct MealBuilder: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
     @State var entry: FoodEntry
     var onSave: ((FoodEntry) -> Void)?
     @State private var name = ""
@@ -878,6 +883,9 @@ struct MealBuilder: View {
             }
             if !items.isEmpty { NutrientLines(n: total) }
             MealChoices(meal: Binding(get: { entry.slot }, set: { entry.meal = $0 }))
+            if exists && items.count > 1 {
+                Button("Split into separate foods") { save(); store.split(id: entry.id); dismiss() }.buttonStyle(FlatButton(quiet: true, height: 48))
+            }
             if !exists { Toggle("Keep in my meals", isOn: $keep).font(.headline) }
         }
         .onAppear {
