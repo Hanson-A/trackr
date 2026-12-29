@@ -423,6 +423,7 @@ final class Taps: XCTestCase {
         app.activate()
         sleep(3)
         shot("app-dark")
+        XCTAssertTrue(looksDark(), "the app should follow the phone")
         XCUIDevice.shared.appearance = .light
     }
 
@@ -482,6 +483,17 @@ final class Taps: XCTestCase {
         XCTAssertTrue(app.staticTexts["Stretch"].exists)
     }
 
+    /// Whether what's on screen is mostly dark.
+    private func looksDark() -> Bool {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return false }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.interpolationQuality = .medium
+        context?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Int(pixel[0]) + Int(pixel[1]) + Int(pixel[2]) < 330
+    }
+
     /// Match phone follows the phone, and Light and Dark don't.
     func testOMatchPhone() {
         XCUIDevice.shared.appearance = .light
@@ -491,19 +503,30 @@ final class Taps: XCTestCase {
         sleep(1)
         shot("phone-light")
         XCTAssertTrue(app.buttons["Match phone"].isSelected)
+        XCTAssertFalse(looksDark(), "light phone, light app")
         XCUIDevice.shared.appearance = .dark
-        // Without leaving the app, it's noticed within half a minute.
-        sleep(33)
+        sleep(4)
         shot("phone-dark")
+        XCTAssertTrue(looksDark(), "it should change while the app is open")
         app.buttons["Light"].firstMatch.tap()
         sleep(1)
         shot("phone-dark-app-light")
+        XCTAssertFalse(looksDark(), "Light stays light")
         app.buttons["Match phone"].tap()
         sleep(1)
         shot("phone-dark-again")
+        XCTAssertTrue(looksDark(), "back to the phone")
         app.buttons["Add"].firstMatch.tap()
         sleep(1)
         shot("phone-dark-sheet")
+        XCTAssertTrue(looksDark(), "sheets too")
+        open("-tab", "nutrition", "-theme", "ember-phone")
+        shot("phone-dark-launch")
+        XCTAssertTrue(looksDark(), "it should open dark")
+        XCUIDevice.shared.appearance = .light
+        sleep(4)
+        shot("phone-light-again")
+        XCTAssertFalse(looksDark(), "and go light again")
     }
 
     /// Every theme, light and dark, and the switch between them.

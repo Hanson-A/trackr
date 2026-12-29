@@ -42,6 +42,7 @@ struct RootView: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var steps: StepCounter
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
     @State private var tab = Demo.tab
     @State private var adding = Demo.sheet == "add"
     @State private var training = Demo.sheet == "train"
@@ -85,14 +86,13 @@ struct RootView: View {
         .toggleStyle(FlatToggle())
         .dynamicTypeSize(.compact)
         .environment(\.theme, theme)
-        .preferredColorScheme(theme.isDark ? .dark : .light)
+        .preferredColorScheme(store.scheme)
         .sheet(isPresented: $adding) { AddSheet(kind: addKind).styled(store) }
         .fullScreenCover(isPresented: $training) { ActiveWorkoutView().styled(store) }
-        .onReceive(clock) { store.now = $0; store.checkPhone() }
+        .onReceive(clock) { store.now = $0 }
         .onChange(of: phase, initial: true) { _, new in
             guard new == .active else { return }
             store.now = Date()
-            store.checkPhone()
             store.takeTaps()
             store.armFocus()
             if store.settings.showSteps { steps.start(for: store.now) }
@@ -103,6 +103,17 @@ struct RootView: View {
             if let to = AppTab(rawValue: url.host() ?? ""), tabs.contains(to) { adding = false; tab = to }
         }
         .onChange(of: store.planning) { _, now in if now { adding = false; training = false; tab = .today } }
+        .onChange(of: scheme, initial: true) { _, new in
+            if store.settings.matchPhone { store.phoneDark = new == .dark }
+        }
+        .onChange(of: store.settings.matchPhone) { _, on in
+            guard on else { return }
+            store.phoneDark = scheme == .dark
+            // Lets go of the light or dark that was forced before.
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                for window in scene.windows { window.overrideUserInterfaceStyle = .unspecified }
+            }
+        }
         .onChange(of: store.settings.look) { _, _ in store.armFocus() }
         .onChange(of: store.today) { old, _ in
             Task { await keepSteps(old) }
@@ -171,7 +182,7 @@ extension View {
             .dynamicTypeSize(.compact)
             .environment(\.theme, store.theme)
             .environmentObject(store)
-            .preferredColorScheme(store.theme.isDark ? .dark : .light)
+            .preferredColorScheme(store.scheme)
     }
 }
 
