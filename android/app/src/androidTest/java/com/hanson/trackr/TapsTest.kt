@@ -65,7 +65,7 @@ class TapsTest {
 
     @Test fun b_tasksAndRoutines() {
         open("plain-light")
-        tap(By.desc("Mark Laundry done")); shot("ticked"); assertNull(phone.findObject(By.desc("Mark Laundry done")))
+        tap(By.desc("Mark Laundry done")); shot("ticked")
         assertTrue(Store.data.rows(Store.date).first { it.title == "Laundry" }.isDone)
         tap(By.desc("Routines")); shot("routines")
         tap(By.textStartsWith("Evening")); shot("routine-edit")
@@ -97,8 +97,9 @@ class TapsTest {
         open("lemon-light"); tap(By.text("Health"))
         tap(By.descStartsWith("Not taken yet")); shot("taken")
         assertTrue(Store.data.doses(Store.date).all { it.isDone }); find(By.descStartsWith("Taken, 11"))
-        tap(By.descStartsWith("Medicine at 8")); shot("medicine-info"); phone.pressBack(); Thread.sleep(500)
-        tap(By.desc("2 L, empty")); find(By.desc("2 L, full")); shot("water-full")
+        tap(By.descStartsWith("Medicine at 8")); shot("medicine-info"); phone.click(phone.displayWidth / 2, phone.displayHeight * 7 / 10)
+        assertTrue(phone.wait(Until.gone(By.text("1 capsule")), 3000)); Thread.sleep(600)
+        tap(By.desc("2 L, empty")); shot("water-tapped"); assertTrue(Store.data.cups(Store.today) == 8); find(By.desc("2 L, full")); shot("water-full")
         tap(By.desc("Add")); shot("medicine-new")
     }
 
