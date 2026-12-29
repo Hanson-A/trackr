@@ -15,8 +15,8 @@ struct Floating: ViewModifier {
             content
                 .rotationEffect(.degrees(still ? 0 : 8 * sin(t * 1.3 * speed + s * 2.1)))
                 .scaleEffect(still ? 1 : 1 + 0.03 * sin(t * 1.9 * speed + s))
-                .offset(x: still ? 0 : 4 * sin(t * 0.9 * speed + s * 1.7),
-                        y: still ? 0 : 7 * sin(t * 1.5 * speed + s * 1.1))
+                .offset(x: still ? 0 : 2.5 * sin(t * 0.9 * speed + s * 1.7),
+                        y: still ? 0 : 4 * sin(t * 1.5 * speed + s * 1.1))
         }
     }
 }

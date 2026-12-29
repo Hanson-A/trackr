@@ -165,10 +165,8 @@ struct NutritionView: View {
     // MARK: Calories
 
     /// Where logged food sits around the ring, starting with the four spots from the design.
-    private static let spots: [CGPoint] = [
-        CGPoint(x: -0.40, y: -0.47), CGPoint(x: 0.40, y: -0.47), CGPoint(x: -0.61, y: 0.06), CGPoint(x: 0.54, y: 0.31),
-        CGPoint(x: -0.44, y: 0.47), CGPoint(x: 0.61, y: -0.10), CGPoint(x: 0.0, y: -0.55), CGPoint(x: 0.12, y: 0.55)
-    ]
+    /// Degrees clockwise from the right, all the same distance from the ring.
+    private static let spots: [Double] = [-130, -50, 174, 30, 133, -9, -90, 78]
 
     private var ring: some View {
         let eaten = Int(store.data.eaten(on: day).kcal.rounded())
@@ -203,19 +201,19 @@ struct NutritionView: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint("Switches between eaten and left")
             ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
-                let spot = Self.spots[index]
+                let angle = Self.spots[index] * .pi / 180
                 Button { food = entry } label: {
-                    Icon(entry.kind.icon, size: 56).floating(index).contentShape(Rectangle())
+                    Icon(entry.kind.icon, size: 42).floating(index).frame(width: 48, height: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(Press())
                 .transition(.scale(scale: 0.2).combined(with: .opacity))
                 .accessibilityLabel("\(entry.name), \(entry.calories) calories")
-                .offset(x: spot.x * 255, y: spot.y * 255)
+                .offset(x: cos(angle) * 135, y: sin(angle) * 135)
             }
         }
         .frame(width: size, height: size)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 56)
+        .padding(.vertical, 50)
         .animation(.spring(duration: 0.6, bounce: 0.5), value: recent.map(\.id))
         .onAppear { withAnimation(.spring(duration: 1, bounce: 0.2).delay(0.1)) { filled = share } }
         .onChange(of: share) { _, new in withAnimation(.spring(duration: 0.9, bounce: 0.25)) { filled = new } }
@@ -338,7 +336,7 @@ struct PillDose<Details: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             Button(action: show) {
-                Icon("pill", size: 54).hop(takes, height: 12, tilt: 16).contentShape(Rectangle())
+                Icon("pill", size: 42).hop(takes, height: 10, tilt: 16).frame(width: 60, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(Press())
             .accessibilityLabel("Medicine at \(time)")
