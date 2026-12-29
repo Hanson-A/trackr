@@ -78,6 +78,25 @@ enum Demo {
                 ExerciseLog(name: "Seated Shoulder Press (Machine)", sets: [SetLog(weight: 80, reps: 12, done: true), SetLog(weight: 80, reps: 8, done: true)])
             ]))
         }
+        // Friendlier sample names for the pictures in the guide.
+        if UserDefaults.standard.string(forKey: "guide") != nil {
+            d.settings.name = "Sam"
+            d.medicines[0].name = "Vitamin D"; d.medicines[0].dose = "1 tablet"
+            d.foods.removeAll { $0.day == today }
+            d.foods += [
+                FoodEntry(name: "Oatmeal with berries", kind: .meal, calories: 320, protein: 11, carbs: 54, fat: 7, meal: .breakfast),
+                FoodEntry(name: "Orange juice", kind: .drink, calories: 110, protein: 2, carbs: 26, meal: .breakfast),
+                FoodEntry(name: "Chicken wrap", kind: .fastFood, calories: 480, protein: 34, carbs: 46, fat: 17, meal: .lunch),
+                FoodEntry(name: "Apple", kind: .fruit, calories: 95, carbs: 25, meal: .snacks)
+            ]
+            d.foods[d.foods.count - 2].fromPlan = true
+            d.plannedFoods = [FoodEntry(name: "Salmon and rice", kind: .meal, calories: 610, protein: 42, carbs: 58, fat: 22, meal: .dinner),
+                              FoodEntry(name: "Greek yogurt", kind: .snack, calories: 150, protein: 15, carbs: 12, fat: 4, meal: .snacks)]
+            let next = Day.add(1, to: today)
+            d.plannedFoods += [FoodEntry(day: next, name: "Eggs and toast", kind: .meal, calories: 340, protein: 19, carbs: 30, fat: 16, meal: .breakfast),
+                               FoodEntry(day: next, name: "Turkey sandwich", kind: .meal, calories: 430, protein: 29, carbs: 48, fat: 13, meal: .lunch),
+                               FoodEntry(day: next, name: "Pasta with chicken", kind: .meal, calories: 640, protein: 41, carbs: 78, fat: 17, meal: .dinner)]
+        }
         if UserDefaults.standard.string(forKey: "sheet") == "train" {
             d.activeWorkout = WorkoutLog(routineID: push.id, name: "Full Body", start: Date().addingTimeInterval(-1458), exercises: [
                 ExerciseLog(name: "Chest Press (Machine)", sets: [SetLog(weight: 130, reps: 12, done: true), SetLog(weight: 130, reps: 8)], rest: 0),

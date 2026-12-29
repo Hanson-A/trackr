@@ -407,6 +407,29 @@ final class Taps: XCTestCase {
         XCTAssertTrue(app.staticTexts["Health has 1270 Cals and 1250 ml today"].waitForExistence(timeout: 8), "the food and water should be in Apple Health")
     }
 
+    /// The pictures in the guide for friends.
+    func testSGuide() {
+        let g = ["-guide", "yes"]
+        func go(_ extra: String...) { app = XCUIApplication(); app.launchArguments = ["-demo"] + g + extra; app.launch(); sleep(5) }
+        go(); shot("g-today")
+        app.buttons["Routines"].tap(); sleep(2); shot("g-routines")
+        go("-tab", "nutrition"); shot("g-nutrition")
+        app.swipeUp(); sleep(2); shot("g-diary")
+        app.buttons["Add to Lunch"].tap(); sleep(2)
+        let search = app.textFields["Search foods"].firstMatch
+        search.tap(); search.typeText("chicken"); sleep(2); app.swipeUp(); sleep(1); app.swipeDown(); sleep(1); shot("g-search")
+        app.buttons["Clear search"].tap(); app.buttons["Plan"].tap(); sleep(1)
+        starting("3 planned").tap(); sleep(1); shot("g-plan")
+        go("-sheet", "train"); shot("g-train")
+        go("-tab", "workouts"); shot("g-workouts")
+        app.buttons["Explore"].tap(); sleep(3); shot("g-library")
+        go("-tab", "focus"); shot("g-focus-setup")
+        app.buttons["Start"].tap(); sleep(4); shot("g-focus")
+        go("-tab", "you"); app.swipeUp(); sleep(2); shot("g-themes")
+        go("-theme", "gray-dark"); shot("g-dark")
+        go("-tab", "nutrition", "-theme", "cobalt-dark"); shot("g-dark-food")
+    }
+
     func testBDescribe() {
         open("-tab", "nutrition")
         app.buttons["Add"].firstMatch.tap()

@@ -6,6 +6,7 @@ object Demo {
     fun data(look: String): AppData {
         val today = Store.today
         val (name, shade) = look.split("-")
+        val guide = look.endsWith("-guide")
         val morning = DayRoutine(name = "Morning")
         val evening = DayRoutine(name = "Evening")
         val med = Medicine(name = "Medicine name", dose = "1 capsule", times = listOf(485, 1438))
@@ -33,6 +34,19 @@ object Demo {
                 .with(Shade.entries.first { it.name.equals(shade, true) }),
         )
         for (item in items + PlanItem(title = "Water the plants", day = today) + PlanItem(title = "Get groceries", day = today, minutes = 1080)) d = d.remember(item)
-        return d.remember(PlanItem(title = "Get groceries", day = today, minutes = 1080))
+        d = d.remember(PlanItem(title = "Get groceries", day = today, minutes = 1080))
+        if (!guide) return d
+        // Friendlier sample names for the pictures in the guide.
+        val next = Day.add(1, today)
+        fun food(name: String, kind: FoodKind, kcal: Int, protein: Int, carbs: Int, fat: Int, meal: Meal, day: String = today) =
+            FoodEntry(day = day, name = name, kind = kind, calories = kcal, protein = protein, carbs = carbs, fat = fat, meal = meal)
+        return d.copy(
+            medicines = listOf(med.copy(name = "Vitamin D", dose = "1 tablet")),
+            foods = listOf(food("Oatmeal with berries", FoodKind.Meal, 320, 11, 54, 7, Meal.Breakfast), food("Orange juice", FoodKind.Drink, 110, 2, 26, 0, Meal.Breakfast),
+                food("Chicken wrap", FoodKind.FastFood, 480, 34, 46, 17, Meal.Lunch).copy(fromPlan = true), food("Apple", FoodKind.Fruit, 95, 0, 25, 0, Meal.Snacks)),
+            plannedFoods = listOf(food("Salmon and rice", FoodKind.Meal, 610, 42, 58, 22, Meal.Dinner), food("Greek yogurt", FoodKind.Snack, 150, 15, 12, 4, Meal.Snacks),
+                food("Eggs and toast", FoodKind.Meal, 340, 19, 30, 16, Meal.Breakfast, next), food("Turkey sandwich", FoodKind.Meal, 430, 29, 48, 13, Meal.Lunch, next),
+                food("Pasta with chicken", FoodKind.Meal, 640, 41, 78, 17, Meal.Dinner, next)),
+        )
     }
 }

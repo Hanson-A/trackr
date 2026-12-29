@@ -205,4 +205,22 @@ class TapsTest {
         assertTrue(Store.data.plannedFoods.isEmpty())
         open("gray-dark"); tap(By.text("Nutrition")); tap(By.desc("Add")); Thread.sleep(900); tap(By.text("Plan")); tap(By.desc("Add Apple")); tap(By.text("1 planned")); shot("plan-dark")
     }
+
+    /** The pictures in the guide for friends. */
+    @Test fun l_guide() {
+        phone.executeShellCommand("settings put global sysui_demo_allowed 1")
+        for (it in listOf("enter", "clock -e hhmm 0941", "network -e wifi show -e level 4 -e fully true -e mobile hide", "battery -e level 100 -e plugged false", "notifications -e visible false"))
+            phone.executeShellCommand("am broadcast -a com.android.systemui.demo -e command $it")
+        open("lemon-light-guide"); shot("g-today")
+        tap(By.desc("Routines")); shot("g-routines"); tap(By.desc("Close"))
+        tap(By.desc("Plan your day")); shot("g-plan-day"); tap(By.desc("Close"))
+        tap(By.text("Nutrition")); Thread.sleep(1200); shot("g-nutrition")
+        reach(By.text("Work out my goals")); shot("g-diary")
+        tap(By.desc("Add")); Thread.sleep(1500); tap(By.text("Lunch")); search("chicken"); shot("g-search"); tap(By.desc("Clear search")); hideKeyboard()
+        tap(By.text("Fast food")); tap(By.text("Tim Hortons")); shot("g-menu"); tap(By.desc("Close"))
+        tap(By.text("Plan")); tap(By.text("3 planned")); shot("g-plan")
+        open("lemon-light-guide"); tap(By.text("You")); reach(By.text("Gray")); shot("g-themes")
+        open("gray-dark-guide"); shot("g-dark"); open("cobalt-dark-guide"); tap(By.text("Nutrition")); Thread.sleep(1200); shot("g-dark-food")
+        phone.executeShellCommand("am broadcast -a com.android.systemui.demo -e command exit")
+    }
 }
