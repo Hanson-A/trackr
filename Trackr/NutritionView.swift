@@ -380,7 +380,7 @@ struct Drop: View {
         ZStack {
             DropShape().fill(theme.water)
                 .mask(alignment: .bottom) { Rectangle().frame(height: full ? 25 : 0) }
-            DropShape().stroke(full ? theme.water : theme.outline, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+            DropShape().stroke(theme.water, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
         }
         .frame(width: 20, height: 25)
         .animation(.spring(duration: 0.5, bounce: 0.1).delay(full ? delay : 0), value: full)

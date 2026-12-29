@@ -77,7 +77,7 @@ struct YouView: View {
     private func show(_ icon: String, _ title: String, _ on: Binding<Bool>) -> some View {
         Toggle(isOn: on) {
             HStack(spacing: 16) {
-                Icon(icon).foregroundStyle(theme.listIcon)
+                Icon(icon).foregroundStyle(icon == "drop" ? theme.water : theme.listIcon)
                 Text(title).font(.headline)
             }
         }

@@ -62,13 +62,17 @@ struct Theme {
         }
     }
 
+    /// Water is the same soft blue everywhere, a little lighter on dark backgrounds.
+    private static let waterOnLight = Color(hex: 0x3F97D3)
+    private static let waterOnDark = Color(hex: 0x6DB9E8)
+
     static let lemon = Theme(
         background: Color(hex: 0xF4EFFF), surface: .white, ink: Color(hex: 0x211A33),
         secondary: Color(hex: 0x5F5578), divider: Color(hex: 0xD6CAEE), outline: Color(hex: 0x211A33),
         action: Color(hex: 0xD2FF52), onAction: Color(hex: 0x211A33), actionOutline: Color(hex: 0x211A33),
         card: Color(hex: 0xC9B3FF), hero: Color(hex: 0xC9B3FF), onHero: Color(hex: 0x211A33),
         highlight: Color(hex: 0xC9B3FF), onHighlight: Color(hex: 0x211A33),
-        listIcon: Color(hex: 0x211A33), water: Color(hex: 0x211A33), taken: Color(hex: 0x17963A),
+        listIcon: Color(hex: 0x211A33), water: waterOnLight, taken: Color(hex: 0x17963A),
         notTaken: Color(hex: 0xC2B6DA), knob: .white, quietButton: .white,
         macros: [Color(hex: 0xFF9D8A), Color(hex: 0xFFCB8F), Color(hex: 0xC9B3FF)], isDark: false)
 
@@ -78,7 +82,7 @@ struct Theme {
         action: Color(hex: 0x19191B), onAction: .white, actionOutline: Color(hex: 0x19191B),
         card: Color(hex: 0xE6E6E9), hero: Color(hex: 0xE6E6E9), onHero: Color(hex: 0x19191B),
         highlight: Color(hex: 0xE6E6E9), onHighlight: Color(hex: 0x19191B),
-        listIcon: Color(hex: 0x19191B), water: Color(hex: 0x19191B), taken: Color(hex: 0x19191B),
+        listIcon: Color(hex: 0x19191B), water: waterOnLight, taken: Color(hex: 0x19191B),
         notTaken: Color(hex: 0xC6C6CC), knob: .white, quietButton: .white,
         macros: [Color(hex: 0x19191B), Color(hex: 0x19191B), Color(hex: 0x19191B)], isDark: false)
 
@@ -88,7 +92,7 @@ struct Theme {
         action: Color(hex: 0xD2FF52), onAction: Color(hex: 0x17170F), actionOutline: Color(hex: 0xD2FF52),
         card: Color(hex: 0x232328), hero: Color(hex: 0x232328), onHero: Color(hex: 0xF5F5F6),
         highlight: Color(hex: 0xC9B3FF), onHighlight: Color(hex: 0x19191B),
-        listIcon: Color(hex: 0xA2A2AD), water: Color(hex: 0xC9B3FF), taken: Color(hex: 0x3FCB6B),
+        listIcon: Color(hex: 0xA2A2AD), water: waterOnDark, taken: Color(hex: 0x3FCB6B),
         notTaken: Color(hex: 0x5A5A64), knob: Color(hex: 0x17170F), quietButton: Color(hex: 0x3A3A42),
         macros: [Color(hex: 0xD2FF52), Color(hex: 0xC9B3FF), Color(hex: 0x9A9AA5)], isDark: true)
 
@@ -98,7 +102,7 @@ struct Theme {
         action: Color(hex: 0xFF7A1A), onAction: Color(hex: 0x160A02), actionOutline: Color(hex: 0xFF7A1A),
         card: Color(hex: 0x221E1B), hero: Color(hex: 0x221E1B), onHero: Color(hex: 0xF7F4F1),
         highlight: Color(hex: 0xFFC08A), onHighlight: Color(hex: 0x160A02),
-        listIcon: Color(hex: 0xB3ABA4), water: Color(hex: 0xFFC08A), taken: Color(hex: 0xFF7A1A),
+        listIcon: Color(hex: 0xB3ABA4), water: waterOnDark, taken: Color(hex: 0xFF7A1A),
         notTaken: Color(hex: 0x5F5750), knob: Color(hex: 0x160A02), quietButton: Color(hex: 0x3B3531),
         macros: [Color(hex: 0xFF7A1A), Color(hex: 0xFFC08A), Color(hex: 0xA0968D)], isDark: true)
 
@@ -108,7 +112,7 @@ struct Theme {
         action: Color(hex: 0xFFD23F), onAction: Color(hex: 0x0A0D14), actionOutline: Color(hex: 0xFFD23F),
         card: Color(hex: 0x1C2231), hero: Color(hex: 0x5B8CFF), onHero: Color(hex: 0x0A0D14),
         highlight: Color(hex: 0x9DBBFF), onHighlight: Color(hex: 0x0A0D14),
-        listIcon: Color(hex: 0xA9B2C3), water: Color(hex: 0x7AA2FF), taken: Color(hex: 0x3FCB6B),
+        listIcon: Color(hex: 0xA9B2C3), water: waterOnDark, taken: Color(hex: 0x3FCB6B),
         notTaken: Color(hex: 0x545D70), knob: Color(hex: 0x0A0D14), quietButton: Color(hex: 0x2E374A),
         macros: [Color(hex: 0xFFD23F), Color(hex: 0x5B8CFF), Color(hex: 0xA3ADBF)], isDark: true)
 
@@ -118,7 +122,7 @@ struct Theme {
         action: Color(hex: 0x7CC7FF), onAction: Color(hex: 0x110C09), actionOutline: Color(hex: 0x7CC7FF),
         card: Color(hex: 0x251B15), hero: Color(hex: 0xFF7A2F), onHero: Color(hex: 0x110C09),
         highlight: Color(hex: 0xFFB07F), onHighlight: Color(hex: 0x110C09),
-        listIcon: Color(hex: 0xBCAFA6), water: Color(hex: 0x7CC7FF), taken: Color(hex: 0x3FCB6B),
+        listIcon: Color(hex: 0xBCAFA6), water: waterOnDark, taken: Color(hex: 0x3FCB6B),
         notTaken: Color(hex: 0x63554B), knob: Color(hex: 0x110C09), quietButton: Color(hex: 0x3A2C23),
         macros: [Color(hex: 0x7CC7FF), Color(hex: 0xFF7A2F), Color(hex: 0xB3A59B)], isDark: true)
 
@@ -128,7 +132,7 @@ struct Theme {
         action: Color(hex: 0xFF7A66), onAction: Color(hex: 0x07100D), actionOutline: Color(hex: 0xFF7A66),
         card: Color(hex: 0x14231E), hero: Color(hex: 0x2FD6A8), onHero: Color(hex: 0x07100D),
         highlight: Color(hex: 0x8AEACE), onHighlight: Color(hex: 0x07100D),
-        listIcon: Color(hex: 0xA3B8B0), water: Color(hex: 0x2FD6A8), taken: Color(hex: 0x3FCB6B),
+        listIcon: Color(hex: 0xA3B8B0), water: waterOnDark, taken: Color(hex: 0x3FCB6B),
         notTaken: Color(hex: 0x4E635B), knob: Color(hex: 0x07100D), quietButton: Color(hex: 0x253A33),
         macros: [Color(hex: 0xFF7A66), Color(hex: 0x2FD6A8), Color(hex: 0x9DB2AA)], isDark: true)
 
@@ -138,7 +142,7 @@ struct Theme {
         action: Color(hex: 0xFF4D2E), onAction: Color(hex: 0x0B0B0C), actionOutline: Color(hex: 0xFF4D2E),
         card: Color(hex: 0x212124), hero: Color(hex: 0xF4F4F5), onHero: Color(hex: 0x0B0B0C),
         highlight: Color(hex: 0xD1D1D6), onHighlight: Color(hex: 0x0B0B0C),
-        listIcon: Color(hex: 0xABABB3), water: Color(hex: 0xE4E4E7), taken: Color(hex: 0x3FCB6B),
+        listIcon: Color(hex: 0xABABB3), water: waterOnDark, taken: Color(hex: 0x3FCB6B),
         notTaken: Color(hex: 0x5A5A62), knob: Color(hex: 0x0B0B0C), quietButton: Color(hex: 0x37373C),
         macros: [Color(hex: 0xFF4D2E), Color(hex: 0xF4F4F5), Color(hex: 0x9A9AA3)], isDark: true)
 }
