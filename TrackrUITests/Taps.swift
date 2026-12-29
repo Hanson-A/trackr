@@ -345,8 +345,8 @@ final class Taps: XCTestCase {
     }
 
     func testDFocus() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
+        phone("dark")
+        defer { phone("light") }
         open("-tab", "focus", "-fast", "-theme", "cobalt-phone")
         shot("focus-setup")
         app.buttons["Start"].tap()
@@ -372,7 +372,7 @@ final class Taps: XCTestCase {
 
     /// Puts a real widget on the Home Screen.
     func testGHomeScreen() {
-        XCUIDevice.shared.appearance = .light
+        phone("light")
         open("-theme", "plain-phone", "-taps")
         sleep(3)
         XCUIDevice.shared.press(.home)
@@ -417,14 +417,14 @@ final class Taps: XCTestCase {
         XCTAssertTrue(app.buttons["Mark Study session not done"].exists, "the app should know")
         // The widget and the app both follow the phone.
         XCUIDevice.shared.press(.home)
-        XCUIDevice.shared.appearance = .dark
+        phone("dark")
         sleep(4)
         shot("home-dark")
         app.activate()
         sleep(3)
         shot("app-dark")
         XCTAssertTrue(looksDark(), "the app should follow the phone")
-        XCUIDevice.shared.appearance = .light
+        phone("light")
     }
 
     func testLRoutines() {
@@ -483,6 +483,16 @@ final class Taps: XCTestCase {
         XCTAssertTrue(app.staticTexts["Stretch"].exists)
     }
 
+    /// Turns the simulator light or dark. The Mac running it watches this file, and answers when it's done.
+    private func phone(_ look: String) {
+        let done = "/tmp/trackr-look-done"
+        try? FileManager.default.removeItem(atPath: done)
+        XCTAssertNoThrow(try look.write(toFile: "/tmp/trackr-look", atomically: true, encoding: .utf8))
+        for _ in 0..<20 where !FileManager.default.fileExists(atPath: done) { sleep(1) }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: done), "the simulator didn't change")
+        sleep(1)
+    }
+
     /// Whether what's on screen is mostly dark.
     private func looksDark() -> Bool {
         guard let image = XCUIScreen.main.screenshot().image.cgImage else { return false }
@@ -496,15 +506,15 @@ final class Taps: XCTestCase {
 
     /// Match phone follows the phone, and Light and Dark don't.
     func testOMatchPhone() {
-        XCUIDevice.shared.appearance = .light
-        defer { XCUIDevice.shared.appearance = .light }
+        phone("light")
+        defer { phone("light") }
         open("-tab", "you", "-theme", "plain-phone")
         app.swipeUp()
         sleep(1)
         shot("phone-light")
         XCTAssertTrue(app.buttons["Match phone"].isSelected)
         XCTAssertFalse(looksDark(), "light phone, light app")
-        XCUIDevice.shared.appearance = .dark
+        phone("dark")
         sleep(4)
         shot("phone-dark")
         XCTAssertTrue(looksDark(), "it should change while the app is open")
@@ -523,7 +533,7 @@ final class Taps: XCTestCase {
         open("-tab", "nutrition", "-theme", "ember-phone")
         shot("phone-dark-launch")
         XCTAssertTrue(looksDark(), "it should open dark")
-        XCUIDevice.shared.appearance = .light
+        phone("light")
         sleep(4)
         shot("phone-light-again")
         XCTAssertFalse(looksDark(), "and go light again")

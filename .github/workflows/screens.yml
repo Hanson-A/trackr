@@ -32,6 +32,13 @@ jobs:
           xcrun simctl boot "$ID"
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 1:52 --batteryState charged --batteryLevel 100
+          # The tests ask for light or dark through a file, because they can't change it themselves.
+          (while sleep 0.5; do
+            if [ -f /tmp/trackr-look ]; then
+              L=$(cat /tmp/trackr-look); rm -f /tmp/trackr-look
+              xcrun simctl ui "$ID" appearance "$L" && touch /tmp/trackr-look-done
+            fi
+          done) >/dev/null 2>&1 &
           mkdir shots
           PICK=(); for t in $ONLY; do PICK+=("-only-testing:TrackrUITests/Taps/$t"); done
           xcodebuild test-without-building "${PICK[@]}" -project Trackr.xcodeproj -scheme Taps -derivedDataPath build \
