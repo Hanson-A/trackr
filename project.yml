@@ -19,8 +19,8 @@ targets:
       path: Trackr/Info.plist
       properties:
         CFBundleDisplayName: Trackr
-        CFBundleShortVersionString: "0.8.0"
-        CFBundleVersion: "8"
+        CFBundleShortVersionString: "0.8.1"
+        CFBundleVersion: "9"
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSMotionUsageDescription: Counts the steps you walk each day.
@@ -53,8 +53,8 @@ targets:
       path: TrackrWidgets/Info.plist
       properties:
         CFBundleDisplayName: Trackr
-        CFBundleShortVersionString: "0.8.0"
-        CFBundleVersion: "8"
+        CFBundleShortVersionString: "0.8.1"
+        CFBundleVersion: "9"
         NSMotionUsageDescription: Counts the steps you walk each day.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

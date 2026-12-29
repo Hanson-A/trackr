@@ -5,7 +5,7 @@ struct WidgetGallery: View {
     #if DEBUG
     @EnvironmentObject private var store: Store
     var body: some View {
-        let glance = Glance(store.data, steps: 6480, now: store.now)
+        let glance = Glance(store.data, steps: 6480, now: store.now).lit(store.theme.isDark ? .dark : .light)
         ScrollView {
             VStack(spacing: 14) {
                 HStack(spacing: 14) { small(TasksGlance(glance: glance)); small(StepsGlance(glance: glance)) }

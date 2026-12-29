@@ -345,7 +345,9 @@ final class Taps: XCTestCase {
     }
 
     func testDFocus() {
-        open("-tab", "focus", "-fast")
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        open("-tab", "focus", "-fast", "-theme", "cobalt-phone")
         shot("focus-setup")
         app.buttons["Start"].tap()
         sleep(3)
@@ -370,7 +372,8 @@ final class Taps: XCTestCase {
 
     /// Puts a real widget on the Home Screen.
     func testGHomeScreen() {
-        open("-theme", "plain", "-taps")
+        XCUIDevice.shared.appearance = .light
+        open("-theme", "plain-phone", "-taps")
         sleep(3)
         XCUIDevice.shared.press(.home)
         sleep(2)
@@ -412,6 +415,15 @@ final class Taps: XCTestCase {
         sleep(3)
         shot("home-7")
         XCTAssertTrue(app.buttons["Mark Study session not done"].exists, "the app should know")
+        // The widget and the app both follow the phone.
+        XCUIDevice.shared.press(.home)
+        XCUIDevice.shared.appearance = .dark
+        sleep(4)
+        shot("home-dark")
+        app.activate()
+        sleep(3)
+        shot("app-dark")
+        XCUIDevice.shared.appearance = .light
     }
 
     func testLRoutines() {
@@ -468,6 +480,30 @@ final class Taps: XCTestCase {
         app.buttons["Add task"].tap()
         sleep(1)
         XCTAssertTrue(app.staticTexts["Stretch"].exists)
+    }
+
+    /// Match phone follows the phone, and Light and Dark don't.
+    func testOMatchPhone() {
+        XCUIDevice.shared.appearance = .light
+        defer { XCUIDevice.shared.appearance = .light }
+        open("-tab", "you", "-theme", "plain-phone")
+        app.swipeUp()
+        sleep(1)
+        shot("phone-light")
+        XCTAssertTrue(app.buttons["Match phone"].isSelected)
+        XCUIDevice.shared.appearance = .dark
+        // Without leaving the app, it's noticed within half a minute.
+        sleep(33)
+        shot("phone-dark")
+        app.buttons["Light"].firstMatch.tap()
+        sleep(1)
+        shot("phone-dark-app-light")
+        app.buttons["Match phone"].tap()
+        sleep(1)
+        shot("phone-dark-again")
+        app.buttons["Add"].firstMatch.tap()
+        sleep(1)
+        shot("phone-dark-sheet")
     }
 
     /// Every theme, light and dark, and the switch between them.

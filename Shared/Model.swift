@@ -335,7 +335,17 @@ struct AppSettings: Codable, Equatable {
     var name = ""
     var theme = ThemeID.lemon
     var dark = false
-    var look: Look { Look(theme: theme, dark: dark) }
+    var matchPhone = true
+    var look: Look { Look(theme: theme, dark: dark, auto: matchPhone) }
+
+    enum Shade { case phone, light, dark }
+    var shade: Shade {
+        get { matchPhone ? .phone : dark ? .dark : .light }
+        set {
+            matchPhone = newValue == .phone
+            if newValue != .phone { dark = newValue == .dark }
+        }
+    }
     var showNutrition = true
     var showMedicine = true
     var showWater = true
@@ -472,9 +482,11 @@ extension AppSettings {
         if let name = try c.decodeIfPresent(String.self, forKey: .theme) {
             // Before 0.8, "dark" was lemon on black, and the brighter themes only came dark.
             theme = name == "dark" ? .lemon : ThemeID(rawValue: name) ?? theme
+            // Someone who already picked a look keeps it.
+            matchPhone = false
             dark = ["dark", "ember", "cobalt", "sunset", "mint", "signal"].contains(name)
         }
-        try read(.dark, &dark)
+        try read(.dark, &dark); try read(.matchPhone, &matchPhone)
         try read(.showNutrition, &showNutrition); try read(.showMedicine, &showMedicine)
         try read(.showWater, &showWater); try read(.showSteps, &showSteps)
         try read(.showWorkouts, &showWorkouts); try read(.showFocus, &showFocus)

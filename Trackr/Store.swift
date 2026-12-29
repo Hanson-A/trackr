@@ -68,7 +68,14 @@ final class Store: ObservableObject {
         return try? JSONDecoder().decode(AppData.self, from: raw)
     }
 
-    var theme: Theme { Theme.of(data.settings.look) }
+    /// Whether the phone itself is in dark mode. The screen knows, whatever the app is showing.
+    @Published private(set) var phoneDark = UIScreen.main.traitCollection.userInterfaceStyle == .dark
+    func checkPhone() {
+        let dark = UIScreen.main.traitCollection.userInterfaceStyle == .dark
+        if dark != phoneDark { withAnimation { phoneDark = dark } }
+    }
+
+    var theme: Theme { Theme.of(data.settings.look, phone: phoneDark) }
     var settings: AppSettings { data.settings }
     var today: String { Day.key(now) }
 

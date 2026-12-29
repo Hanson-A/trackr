@@ -88,10 +88,11 @@ struct RootView: View {
         .preferredColorScheme(theme.isDark ? .dark : .light)
         .sheet(isPresented: $adding) { AddSheet(kind: addKind).styled(store) }
         .fullScreenCover(isPresented: $training) { ActiveWorkoutView().styled(store) }
-        .onReceive(clock) { store.now = $0 }
+        .onReceive(clock) { store.now = $0; store.checkPhone() }
         .onChange(of: phase, initial: true) { _, new in
             guard new == .active else { return }
             store.now = Date()
+            store.checkPhone()
             store.takeTaps()
             store.armFocus()
             if store.settings.showSteps { steps.start(for: store.now) }

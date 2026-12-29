@@ -72,9 +72,30 @@ private extension View {
     }
 }
 
+/// Hands the widget its colours for how the phone looks right now.
+private struct Lit<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
+    var glance: Glance
+    @ViewBuilder var content: (Glance) -> Content
+    var body: some View { content(glance.lit(scheme)) }
+}
+
+/// The Lock Screen card with its background.
+private struct FocusCard: View {
+    @Environment(\.colorScheme) private var scheme
+    var state: FocusAttributes.ContentState
+    var stale: Bool
+    var body: some View {
+        let theme = Theme.of(state.look, phone: scheme == .dark)
+        FocusLockView(state: state, stale: stale)
+            .activityBackgroundTint(theme.background)
+            .activitySystemActionForegroundColor(theme.ink)
+    }
+}
+
 struct TasksWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "tasks", provider: Provider()) { moment in TasksEntry(glance: moment.glance) }
+        StaticConfiguration(kind: "tasks", provider: Provider()) { moment in Lit(glance: moment.glance) { TasksEntry(glance: $0) } }
             .configurationDisplayName("Tasks")
             .description("Everything on today. Tap a circle to tick it off.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
@@ -111,7 +132,7 @@ struct TasksEntry: View {
 
 struct MacrosWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "macros", provider: Provider()) { moment in MacrosEntry(glance: moment.glance) }
+        StaticConfiguration(kind: "macros", provider: Provider()) { moment in Lit(glance: moment.glance) { MacrosEntry(glance: $0) } }
             .configurationDisplayName("Calories and macros")
             .description("What you've eaten today.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular])
@@ -138,7 +159,7 @@ struct MacrosEntry: View {
 
 struct StepsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "steps", provider: Provider(counts: true)) { moment in StepsEntry(glance: moment.glance) }
+        StaticConfiguration(kind: "steps", provider: Provider(counts: true)) { moment in Lit(glance: moment.glance) { StepsEntry(glance: $0) } }
             .configurationDisplayName("Steps")
             .description("Today's steps and your goal.")
             .supportedFamilies([.systemSmall, .accessoryCircular])
@@ -165,7 +186,7 @@ struct StepsEntry: View {
 
 struct WorkoutWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "workout", provider: Provider()) { moment in WorkoutEntry(glance: moment.glance) }
+        StaticConfiguration(kind: "workout", provider: Provider()) { moment in Lit(glance: moment.glance) { WorkoutEntry(glance: $0) } }
             .configurationDisplayName("Workout")
             .description("Today's routine and your last 7 days.")
             .supportedFamilies([.systemSmall, .systemMedium])
@@ -181,7 +202,7 @@ struct WorkoutEntry: View {
 struct FocusWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "focus", provider: Provider()) { moment in
-            FocusGlance(glance: moment.glance).page(moment.glance, "focus")
+            Lit(glance: moment.glance) { FocusGlance(glance: $0).page($0, "focus") }
         }
         .configurationDisplayName("Focus")
         .description("Time focused today and this week.")
@@ -192,14 +213,11 @@ struct FocusWidget: Widget {
 struct FocusActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FocusAttributes.self) { context in
-            let theme = Theme.of(context.state.look)
-            FocusLockView(state: context.state, stale: context.isStale)
-                .activityBackgroundTint(theme.background)
-                .activitySystemActionForegroundColor(theme.ink)
+            FocusCard(state: context.state, stale: context.isStale)
                 .widgetURL(URL(string: "trackr://focus"))
         } dynamicIsland: { context in
             // The island is always black, so it uses the dark side of the theme.
-            let look = Theme.of(Look(theme: context.state.look.theme, dark: true))
+            let look = Theme.of(Look(theme: context.state.look.theme, dark: true), phone: true)
             let now = context.state.shown(stale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {

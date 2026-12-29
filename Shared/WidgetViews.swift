@@ -3,6 +3,7 @@ import SwiftUI
 /// What the widgets show, worked out from the app's data.
 struct Glance {
     var theme = Theme.lemon
+    var look = Look(auto: true)
     var hasData = false
     var date = Date()
     /// Still open, what needs doing first on top.
@@ -25,11 +26,19 @@ struct Glance {
     var day: String { Day.key(date) }
     var minutes: Int { Day.minutes(date) }
 
+    /// The same, in the colours for a light or dark phone.
+    func lit(_ scheme: ColorScheme) -> Glance {
+        var new = self
+        new.theme = Theme.of(look, phone: scheme == .dark)
+        return new
+    }
+
     init() {}
     init(_ data: AppData, steps: Int, now: Date) {
         hasData = true
         let day = Day.key(now)
-        theme = Theme.of(data.settings.look)
+        look = data.settings.look
+        theme = Theme.of(look, phone: false)
         date = now
         // Medicine and workouts count too. They're all things to do today.
         tasks = data.nextUp(on: now)
@@ -414,8 +423,9 @@ extension Int {
 struct FocusLockView: View {
     var state: FocusAttributes.ContentState
     var stale = false
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        let theme = Theme.of(state.look)
+        let theme = Theme.of(state.look, phone: scheme == .dark)
         Group {
             if let now = state.shown(stale: stale) {
                 VStack(alignment: .leading, spacing: 14) {

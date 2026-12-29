@@ -87,7 +87,7 @@ struct YouView: View {
     private var colours: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle(title: "Colours")
-            Choices(options: [(false, "Light"), (true, "Dark")], value: $store.data.settings.dark)
+            Choices(options: [(AppSettings.Shade.phone, "Match phone"), (.light, "Light"), (.dark, "Dark")], value: $store.data.settings.shade)
                 .padding(.bottom, 6)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 20) {
                 ForEach(ThemeID.allCases) { id in swatch(id) }
@@ -97,7 +97,7 @@ struct YouView: View {
 
     private func swatch(_ id: ThemeID) -> some View {
         let on = store.settings.theme == id
-        let look = Theme.of(Look(theme: id, dark: store.settings.dark))
+        let look = Theme.of(Look(theme: id, dark: store.theme.isDark), phone: store.phoneDark)
         // The two colours that make the theme what it is.
         let pair = look.flat ? (look.notTaken, look.action) : look.hero != look.card ? (look.hero, look.action)
             : id == .lemon && !look.isDark ? (look.action, look.card) : (look.background, look.action)

@@ -10,6 +10,10 @@ enum ThemeID: String, Codable, CaseIterable, Identifiable {
 struct Look: Codable, Hashable {
     var theme = ThemeID.lemon
     var dark = false
+    /// Light or dark like the phone. `dark` doesn't count then.
+    var auto: Bool? = nil
+
+    func isDark(phone: Bool) -> Bool { auto == true ? phone : dark }
 }
 
 struct Theme {
@@ -77,7 +81,10 @@ struct Theme {
         return t
     }
 
-    static func of(_ look: Look) -> Theme {
+    /// `phone` is whether the phone itself is in dark mode.
+    static func of(_ look: Look, phone: Bool) -> Theme { of(Look(theme: look.theme, dark: look.isDark(phone: phone))) }
+
+    private static func of(_ look: Look) -> Theme {
         switch look.theme {
         case .lemon: return look.dark ? dark : lemon
         case .mono: return look.dark ? monoDark : mono

@@ -27,10 +27,10 @@ enum Demo {
         let morning = DayRoutine(name: "Morning"), evening = DayRoutine(name: "Evening")
         d.dayRoutines = [morning, evening, DayRoutine(name: "Clean up", weekdays: [1, 4])]
         d.settings.name = "Hanson"
-        // "ember" is light, "ember-dark" is dark.
+        // "ember" is light, "ember-dark" is dark, "ember-phone" follows the phone.
         let look = (UserDefaults.standard.string(forKey: "theme") ?? "").split(separator: "-")
         d.settings.theme = look.first.flatMap { ThemeID(rawValue: String($0)) } ?? .lemon
-        d.settings.dark = look.last == "dark"
+        d.settings.shade = look.last == "dark" ? .dark : look.last == "phone" ? .phone : .light
         d.items = [
             PlanItem(title: "Make the bed", minutes: 1, routine: morning.id),
             PlanItem(title: "Reply to emails", minutes: 2),
