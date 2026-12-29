@@ -322,6 +322,6 @@ final class Taps: XCTestCase {
         shot("old-nutrition")
         app.tabBars.buttons["Workouts"].tap()
         sleep(1)
-        XCTAssertTrue(app.staticTexts["Old push day"].exists)
+        XCTAssertTrue(app.buttons["Old push day"].firstMatch.exists)
     }
 }
