@@ -208,10 +208,11 @@ class TapsTest {
 
     /** Holds a pill to change it, uses the list on the add page, then deletes it. */
     @Test fun m_medicine() {
+        phone.executeShellCommand("pm grant com.hanson.trackr android.permission.POST_NOTIFICATIONS")
         open("lemon-light"); tap(By.text("Nutrition"))
         val pill = reach(By.desc("Medicine at 8:05 AM")).visibleCenter
         phone.swipe(pill.x, pill.y, pill.x, pill.y, 220); Thread.sleep(900); shot("med-hold")
-        tap(By.text("Edit dose and times")); shot("med-edit"); type("Dose", "x"); hideKeyboard()
+        tap(By.text("Edit dose and times")); Thread.sleep(900); shot("med-edit"); type("Dose", "x"); hideKeyboard()
         tap(By.desc("Remove time 2")); reach(By.text("Save")).click(); Thread.sleep(1500)
         val one = Store.data.medicines.single(); assertTrue("changed: $one", one.times == listOf(485) && "x" in one.dose)
         assertTrue(Store.data.doses(Store.date).single().isDone)
