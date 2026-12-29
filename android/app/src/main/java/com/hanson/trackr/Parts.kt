@@ -72,7 +72,10 @@ fun Icon(name: String, size: Dp = 24.dp, color: Color = LocalContentColor.curren
         "plus" -> R.drawable.icon_plus; "minus" -> R.drawable.icon_minus; "check" -> R.drawable.icon_check
         "close" -> R.drawable.icon_close; "trash" -> R.drawable.icon_trash; "edit" -> R.drawable.icon_edit
         "flag" -> R.drawable.icon_flag; "dots" -> R.drawable.icon_dots; "down" -> R.drawable.icon_down
-        "share" -> R.drawable.icon_share; "bell" -> R.drawable.icon_bell
+        "share" -> R.drawable.icon_share; "bell" -> R.drawable.icon_bell; "left" -> R.drawable.icon_left; "right" -> R.drawable.icon_right
+        "search" -> R.drawable.icon_search; "barcode" -> R.drawable.icon_barcode; "star" -> R.drawable.icon_star; "star-on" -> R.drawable.icon_star_on
+        "more" -> R.drawable.icon_more; "calculator" -> R.drawable.icon_calculator; "bowl" -> R.drawable.icon_bowl; "burger" -> R.drawable.icon_burger
+        "chips" -> R.drawable.icon_chips; "apple" -> R.drawable.icon_apple; "soda" -> R.drawable.icon_soda
         else -> error("no icon called $name")
     }
     androidx.compose.material3.Icon(painterResource(id), null, modifier.size(size * 0.86f), color)
@@ -85,6 +88,9 @@ fun T(text: String, style: TextStyle = Type.body, color: Color = Color.Unspecifi
 /** Filled and outlined in one go. */
 fun Modifier.box(fill: Color, line: Color, shape: Shape): Modifier =
     clip(shape).background(fill, shape).border(BorderStroke(outlineWidth, line), shape)
+
+@Composable
+fun Modifier.scrolls(): Modifier = verticalScroll(rememberScrollState())
 
 /** A tap that squeezes a little, like on the iPhone. */
 fun Modifier.tap(label: String? = null, scale: Float = 0.95f, enabled: Boolean = true, role: Role? = Role.Button, action: () -> Unit): Modifier = composed {

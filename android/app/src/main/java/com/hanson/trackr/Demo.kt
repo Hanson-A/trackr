@@ -23,6 +23,12 @@ object Demo {
             items = items, dayRoutines = listOf(morning, evening, DayRoutine(name = "Clean up", weekdays = setOf(1, 4))), medicines = listOf(med),
             done = mapOf(today to listOf(items[0].id, items[1].id, "${med.id}-485").associateWith { Moment.now() }),
             water = mapOf(today to 5),
+            foods = listOf(
+                FoodEntry(day = today, name = "Tea", kind = FoodKind.Drink, calories = 30, carbs = 7, meal = Meal.Breakfast),
+                FoodEntry(day = today, name = "Burger and drink", kind = FoodKind.FastFood, calories = 760, protein = 48, carbs = 80, fat = 27, meal = Meal.Lunch),
+                FoodEntry(day = today, name = "Yogurt", kind = FoodKind.Snack, calories = 385, protein = 40, carbs = 30, fat = 12, meal = Meal.Breakfast),
+                FoodEntry(day = today, name = "Apple", kind = FoodKind.Fruit, calories = 95, carbs = 25, meal = Meal.Snacks),
+            ),
             settings = AppSettings(name = "Sam", theme = ThemeID.entries.first { it.name.equals(name, true) }, welcomed = true)
                 .with(Shade.entries.first { it.name.equals(shade, true) }),
         )

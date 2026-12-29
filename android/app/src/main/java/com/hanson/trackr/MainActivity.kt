@@ -78,10 +78,11 @@ enum class Tab(val icon: String) { Today("today"), Health("pill"), You("you") }
 private fun Tabs() {
     val theme = LocalTheme.current
     val settings = Store.data.settings
-    val tabs = Tab.entries.filter { it != Tab.Health || settings.showMedicine || settings.showWater }
+    val tabs = Tab.entries.filter { it != Tab.Health || settings.showNutrition || settings.showMedicine || settings.showWater }
     var picked by remember { mutableStateOf(Tab.Today) }
     val tab = if (picked in tabs) picked else Tab.Today
     var adding by remember { mutableStateOf(false) }
+    var medicine by remember { mutableStateOf(false) }
     val haze = rememberHazeState()
 
     LaunchedEffect(Store.planning) { if (Store.planning) { adding = false; picked = Tab.Today } }
@@ -89,13 +90,14 @@ private fun Tabs() {
         Crossfade(tab, Modifier.fillMaxSize().hazeSource(haze).background(theme.background), tween(180), label = "tab") {
             when (it) {
                 Tab.Today -> TodayScreen()
-                Tab.Health -> HealthScreen { adding = true }
+                Tab.Health -> if (settings.showNutrition) NutritionScreen { medicine = true } else HealthScreen { medicine = true }
                 Tab.You -> YouScreen()
             }
         }
         BottomBar(tab, tabs, haze, Modifier.align(Alignment.BottomCenter), { picked = it }) { adding = true }
     }
-    if (adding) Sheet({ adding = false }) { AddSheet(medicineFirst = tab == Tab.Health && settings.showMedicine) }
+    if (adding) Sheet({ adding = false }) { AddSheet(if (tab != Tab.Health) Kind.Task else if (settings.showNutrition) Kind.Food else if (settings.showMedicine) Kind.Medicine else Kind.Task) }
+    if (medicine) Sheet({ medicine = false }) { AddSheet(Kind.Medicine) }
     if (Store.planning) Sheet({ Store.planning = false }) { PlanSheet() }
 }
 
@@ -123,8 +125,9 @@ private fun BottomBar(tab: Tab, tabs: List<Tab>, haze: HazeState, modifier: Modi
                     val color = if (on) theme.accentText else theme.ink
                     Column(Modifier.size(width, 62.dp).semantics { selected = on }.tap(scale = 0.92f) { pick(item) },
                         Arrangement.spacedBy(1.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                        Icon(item.icon, 30.dp, color)
-                        T(item.name, Type.tiny, color)
+                        val food = item == Tab.Health && settings.showNutrition
+                        Icon(if (food) "apple" else item.icon, 30.dp, color)
+                        T(if (food) "Nutrition" else item.name, Type.tiny, color)
                     }
                 }
             }

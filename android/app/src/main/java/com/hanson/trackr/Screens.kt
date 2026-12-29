@@ -141,7 +141,14 @@ private fun RowLine(row: DayRow, line: Boolean, modifier: Modifier, open: () -> 
 fun HealthScreen(addMedicine: () -> Unit) = Page {
     val data = Store.data
     PageTitle("Health", "Today")
-    if (data.settings.showMedicine) Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    if (data.settings.showMedicine) MedicinePart(addMedicine)
+    if (data.settings.showWater) WaterRow()
+}
+
+@Composable
+fun MedicinePart(addMedicine: () -> Unit) {
+    val data = Store.data
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val doses = data.doses(Store.date)
         SectionTitle("Medicine", if (doses.isEmpty()) null else "${doses.count { it.isDone }} of ${doses.size} taken")
         if (doses.isEmpty()) Card {
@@ -152,7 +159,6 @@ fun HealthScreen(addMedicine: () -> Unit) = Page {
             Note("Tap a pill for its name, and the check once you've taken it.")
         }
     }
-    if (data.settings.showWater) WaterRow()
 }
 
 /** The pill says which medicine it is, the check under it logs it. */
@@ -189,7 +195,7 @@ private fun PillDose(dose: DayRow) {
 }
 
 @Composable
-private fun WaterRow() {
+fun WaterRow() {
     val theme = LocalTheme.current
     val haptics = LocalHapticFeedback.current
     val data = Store.data
@@ -258,14 +264,23 @@ fun YouScreen() = Page {
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SectionTitle("Show in app")
+        Toggle("Nutrition", settings.showNutrition, icon = "apple") { Store.settings { copy(showNutrition = it) } }
+        Line()
         Toggle("Medicine", settings.showMedicine, icon = "pill") { Store.settings { copy(showMedicine = it) } }
         Line()
         Toggle("Water", settings.showWater, icon = "drop") { Store.settings { copy(showWater = it) } }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { SectionTitle("Colours"); ThemePicker() }
-    if (settings.showWater) Column {
+    if (settings.showWater || settings.showNutrition) Column {
         SectionTitle("Daily goals")
-        Stepper("Water", Water.text(settings.waterMl.toDouble()), { Store.settings { copy(waterMl = maxOf(1000, waterMl - 200)) } }) { Store.settings { copy(waterMl = minOf(5000, waterMl + 200)) } }
+        if (settings.showNutrition) {
+            NumberRow("Calories", settings.calorieGoal, " ") { Store.settings { copy(calorieGoal = it) } }; Line()
+            NumberRow("Protein", settings.proteinGoal, "g") { Store.settings { copy(proteinGoal = it) } }; Line()
+            NumberRow("Carbs", settings.carbsGoal, "g") { Store.settings { copy(carbsGoal = it) } }; Line()
+            NumberRow("Fat", settings.fatGoal, "g") { Store.settings { copy(fatGoal = it) } }
+            if (settings.showWater) Line()
+        }
+        if (settings.showWater) Stepper("Water", Water.text(settings.waterMl.toDouble()), { Store.settings { copy(waterMl = maxOf(1000, waterMl - 200)) } }) { Store.settings { copy(waterMl = minOf(5000, waterMl + 200)) } }
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SectionTitle("Reminders")
@@ -290,6 +305,7 @@ fun YouScreen() = Page {
         }
         FlatButton("Restore a backup", Modifier.fillMaxWidth(), quiet = true, height = 44.dp) { picker.launch(arrayOf("application/json", "application/octet-stream", "text/*")) }
         FlatButton("Erase everything", Modifier.fillMaxWidth(), quiet = true, height = 44.dp) { erasing = true }
+        Note("Food data from the USDA food database and Open Food Facts (openfoodfacts.org), available under the Open Database License.")
         Note("Trackr ${BuildConfig.VERSION_NAME}")
     }
     if (erasing) Ask("Erase everything in the app?", "This can't be undone.", "Erase everything", { erasing = false }) { Store.change { AppData() } }
@@ -338,12 +354,14 @@ fun WelcomeScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).safeDrawingPadding().padding(20.dp, 28.dp, 20.dp, 24.dp), Arrangement.spacedBy(26.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             T("Welcome to Trackr.", Type.big)
-            T("Your tasks, routines, medicine and water in one place. Everything stays on this phone.", Type.body, LocalTheme.current.secondary)
+            T("Your tasks, routines, food, medicine and water in one place. Everything stays on this phone.", Type.body, LocalTheme.current.secondary)
         }
         Field("Your name (optional)", "Sam", settings.name) { Store.settings { copy(name = it) } }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { SectionTitle("Pick your colours"); ThemePicker() }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SectionTitle("What do you want to track?")
+            Toggle("Food and calories", settings.showNutrition, icon = "apple") { Store.settings { copy(showNutrition = it) } }
+            Line()
             Toggle("Medicine", settings.showMedicine, icon = "pill") { Store.settings { copy(showMedicine = it) } }
             Line()
             Toggle("Water", settings.showWater, icon = "drop") { Store.settings { copy(showWater = it) } }

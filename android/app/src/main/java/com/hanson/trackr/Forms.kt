@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val LocalClose = staticCompositionLocalOf<() -> Unit> { {} }
+val LocalClose = staticCompositionLocalOf<() -> Unit> { {} }
 
 /** A screen that slides up from the bottom. */
 @Composable
@@ -84,16 +84,17 @@ fun rememberNotificationAsk(): () -> Unit {
 
 // Add
 
-private enum class Kind(val icon: String) { Task("today"), Routine("repeat"), Medicine("pill") }
+enum class Kind(val icon: String) { Task("today"), Routine("repeat"), Food("bowl"), Medicine("pill") }
 
 @Composable
-fun AddSheet(medicineFirst: Boolean) {
+fun AddSheet(first: Kind) {
     val theme = LocalTheme.current
-    var kind by remember { mutableStateOf(if (medicineFirst) Kind.Medicine else Kind.Task) }
+    var kind by remember { mutableStateOf(first) }
     Column {
         Row(Modifier.padding(16.dp, 20.dp, 16.dp, 0.dp), Arrangement.spacedBy(4.dp)) {
             for (item in Kind.entries) {
                 if (item == Kind.Medicine && !Store.data.settings.showMedicine) continue
+                if (item == Kind.Food && !Store.data.settings.showNutrition) continue
                 val on = item == kind
                 Column(
                     Modifier.weight(1f).semantics { selected = on }.tap { kind = item }
@@ -109,6 +110,7 @@ fun AddSheet(medicineFirst: Boolean) {
             when (kind) {
                 Kind.Task -> ItemForm(remember { PlanItem(day = Store.today) })
                 Kind.Routine -> RoutineForm(remember { DayRoutine() })
+                Kind.Food -> FoodPicker(remember { Store.foodDay ?: Store.today }, Meal.at(Store.now.hour))
                 Kind.Medicine -> MedicineForm(remember { Medicine() })
             }
         }

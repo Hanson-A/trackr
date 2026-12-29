@@ -80,10 +80,17 @@ data class AppSettings(
     val theme: ThemeID = ThemeID.Lemon,
     val dark: Boolean = false,
     val matchPhone: Boolean = true,
+    val showNutrition: Boolean = true,
     val showMedicine: Boolean = true,
     val showWater: Boolean = true,
     /** Millilitres a day, shared out over eight drops. */
     val waterMl: Int = 2000,
+    val calorieGoal: Int = 2200,
+    val proteinGoal: Int = 140,
+    val carbsGoal: Int = 240,
+    val fatGoal: Int = 75,
+    val weightInKg: Boolean = false,
+    val body: BodyInfo = BodyInfo(),
     /** A nudge every morning to add anything extra for the day. */
     val planReminder: Boolean = true,
     val planAt: Int = 5 * 60,
@@ -101,6 +108,12 @@ data class AppData(
     val dayRoutines: List<DayRoutine> = emptyList(),
     val knownTasks: List<KnownTask> = emptyList(),
     val medicines: List<Medicine> = emptyList(),
+    val foods: List<FoodEntry> = emptyList(),
+    /** Food planned for a day but not eaten yet. Kept apart, so nothing counts it. */
+    val plannedFoods: List<FoodEntry> = emptyList(),
+    val savedFoods: List<FoodItem> = emptyList(),
+    val savedMeals: List<SavedMeal> = emptyList(),
+    val weights: List<WeightEntry> = emptyList(),
     /** day -> row -> when it was ticked */
     val done: Map<String, Map<String, Double>> = emptyMap(),
     /** day -> row -> new time after tapping Later */
@@ -149,6 +162,13 @@ object Day {
     fun weekday(date: LocalDate): Int = date.dayOfWeek.value % 7 + 1
     fun date(key: String): LocalDate? = runCatching { LocalDate.parse(key) }.getOrNull()
     fun add(days: Long, key: String): String = date(key)?.plusDays(days)?.let(::key) ?: key
+    /** "Today", "Tomorrow", "Yesterday" or "Thursday, Dec 31". */
+    fun name(key: String, today: String): String = when (key) {
+        today -> "Today"
+        add(1, today) -> "Tomorrow"
+        add(-1, today) -> "Yesterday"
+        else -> date(key)?.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d", java.util.Locale.US)) ?: key
+    }
 
     val letters = listOf("S", "M", "T", "W", "T", "F", "S")
     val names = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")

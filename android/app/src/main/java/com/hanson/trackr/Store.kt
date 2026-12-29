@@ -23,6 +23,8 @@ object Store {
     var now: LocalDateTime by mutableStateOf(LocalDateTime.now())
     /** The Plan your day screen, opened by the morning reminder or from Today. */
     var planning by mutableStateOf(false)
+    /** The day open on Nutrition, or null for today. */
+    var foodDay by mutableStateOf<String?>(null)
 
     private lateinit var app: Context
     private var loaded = false
