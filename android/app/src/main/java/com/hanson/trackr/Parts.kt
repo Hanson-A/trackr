@@ -372,7 +372,7 @@ fun DateRow(title: String, day: String, change: (String) -> Unit) {
 @Composable
 fun Themed(theme: Theme, content: @Composable () -> Unit) {
     val panel = if (theme.isDark) theme.card else theme.background
-    val soft = if (theme.flat || theme.isDark) theme.quietButton else theme.card
+    val soft = if (theme.flat || theme.isDark) theme.quietButton else theme.surface
     val base = if (theme.isDark) darkColorScheme() else lightColorScheme()
     val colors = base.copy(
         primary = theme.action, onPrimary = theme.onAction, primaryContainer = theme.highlight, onPrimaryContainer = theme.onHighlight,
@@ -382,7 +382,16 @@ fun Themed(theme: Theme, content: @Composable () -> Unit) {
         surfaceContainer = panel, surfaceContainerHigh = panel, surfaceContainerHighest = soft, surfaceContainerLow = panel,
         outline = if (theme.flat) theme.notTaken else theme.outline, outlineVariant = theme.divider, error = theme.urgent,
     )
-    MaterialTheme(colors) {
+    val plain = Typography()
+    fun TextStyle.inter() = copy(fontFamily = Inter)
+    val type = Typography(
+        displayLarge = plain.displayLarge.inter(), displayMedium = plain.displayMedium.inter(), displaySmall = plain.displaySmall.inter(),
+        headlineLarge = plain.headlineLarge.inter(), headlineMedium = plain.headlineMedium.inter(), headlineSmall = plain.headlineSmall.inter(),
+        titleLarge = plain.titleLarge.inter(), titleMedium = plain.titleMedium.inter(), titleSmall = plain.titleSmall.inter(),
+        bodyLarge = plain.bodyLarge.inter(), bodyMedium = plain.bodyMedium.inter(), bodySmall = plain.bodySmall.inter(),
+        labelLarge = plain.labelLarge.inter(), labelMedium = plain.labelMedium.inter(), labelSmall = plain.labelSmall.inter(),
+    )
+    MaterialTheme(colors, typography = type) {
         CompositionLocalProvider(LocalTheme provides theme, LocalContentColor provides theme.ink, LocalTextStyle provides Type.body, content = content)
     }
 }

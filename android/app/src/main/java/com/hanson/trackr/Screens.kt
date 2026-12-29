@@ -149,7 +149,7 @@ fun HealthScreen(addMedicine: () -> Unit) = Page {
             FlatButton("Add medicine", Modifier.fillMaxWidth(), "plus", action = addMedicine)
         } else Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
             for (group in doses.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) { for (dose in group) PillDose(dose) }
-            Note("Tap a pill to see which one it is, and the check when you've taken it.")
+            Note("Tap a pill for its name, and the check once you've taken it.")
         }
     }
     if (data.settings.showWater) WaterRow()

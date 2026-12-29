@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -40,14 +39,18 @@ class TapsTest {
     private fun shot(name: String) { phone.takeScreenshot(File(app.getExternalFilesDir(null), "$name.png")) }
     private fun find(what: BySelector): UiObject2 = phone.wait(Until.findObject(what), 4000) ?: throw AssertionError("not on screen: $what")
     private fun tap(what: BySelector) { find(what).click(); Thread.sleep(900) }
-    private fun type(field: String, text: String) { tap(By.desc(field)); phone.executeShellCommand("input text '${text.replace(" ", "%s")}'"); Thread.sleep(900) }
+    private fun type(field: String, text: String) { tap(By.desc(field)); phone.executeShellCommand("input text ${text.replace(" ", "%s")}"); Thread.sleep(900) }
     private fun hideKeyboard() { if ("mInputShown=true" in phone.executeShellCommand("dumpsys input_method")) { phone.pressBack(); Thread.sleep(500) } }
     private fun reach(what: BySelector): UiObject2 {
-        repeat(6) {
-            phone.findObject(what)?.let { return it }
-            phone.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.height() }?.scroll(Direction.DOWN, 0.6f)
-            Thread.sleep(500)
+        val w = phone.displayWidth; val h = phone.displayHeight
+        repeat(9) {
+            // Clear of the nav bar and the phone's own gesture strip.
+            phone.findObject(what)?.let { if (it.visibleCenter.y < h * 0.86) return it }
+            phone.swipe(w / 2, h * 7 / 10, w / 2, h * 4 / 10, 25)
+            Thread.sleep(700)
         }
+        phone.findObject(what)?.let { return it }
+        shot("cant-reach")
         throw AssertionError("can't reach $what")
     }
 
@@ -62,7 +65,8 @@ class TapsTest {
 
     @Test fun b_tasksAndRoutines() {
         open("plain-light")
-        tap(By.desc("Mark Laundry done")); assertNotNull(phone.findObject(By.desc("Mark Laundry not done")))
+        tap(By.desc("Mark Laundry done")); shot("ticked"); assertNull(phone.findObject(By.desc("Mark Laundry done")))
+        assertTrue(Store.data.rows(Store.date).first { it.title == "Laundry" }.isDone)
         tap(By.desc("Routines")); shot("routines")
         tap(By.textStartsWith("Evening")); shot("routine-edit")
         type("Add a task", "Pack a bag"); phone.pressEnter(); Thread.sleep(600); shot("routine-typed"); hideKeyboard()
@@ -91,9 +95,10 @@ class TapsTest {
 
     @Test fun d_medicineAndWater() {
         open("lemon-light"); tap(By.text("Health"))
-        tap(By.descStartsWith("Not taken yet")); assertNotNull(phone.findObject(By.descStartsWith("Taken, 11")))
+        tap(By.descStartsWith("Not taken yet")); shot("taken")
+        assertTrue(Store.data.doses(Store.date).all { it.isDone }); find(By.descStartsWith("Taken, 11"))
         tap(By.descStartsWith("Medicine at 8")); shot("medicine-info"); phone.pressBack(); Thread.sleep(500)
-        tap(By.desc("2 L, empty")); assertNotNull(phone.findObject(By.desc("2 L, full"))); shot("water-full")
+        tap(By.desc("2 L, empty")); find(By.desc("2 L, full")); shot("water-full")
         tap(By.desc("Add")); shot("medicine-new")
     }
 
