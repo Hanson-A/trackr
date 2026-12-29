@@ -541,7 +541,7 @@ final class Taps: XCTestCase {
 
     /// The opening animation, held still at a few moments, and the grey theme.
     func testPSplashAndGray() {
-        for time in ["0.0", "0.3", "0.5", "0.7", "0.86", "1.0", "1.3", "1.38"] {
+        for time in ["0.0", "0.3", "0.5", "0.7", "0.95", "1.04", "1.4", "1.78"] {
             open("-tab", "today", "-theme", "gray-dark", "-splash", time)
             shot("splash-" + time.replacingOccurrences(of: ".", with: "_"))
         }

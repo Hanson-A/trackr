@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app icon drawing itself when Trackr opens. It starts on the launch screen's lilac, so there's no jump.
+/// The app icon drawing itself when Trackr opens, then its name, then the app fades in. It starts on the launch screen's lilac, so there's no jump.
 struct Splash: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var start: Date? = nil
@@ -10,10 +10,10 @@ struct Splash: View {
         if !gone {
             TimelineView(.animation) { timeline in
                 let time = Demo.splash ?? start.map { timeline.date.timeIntervalSince($0) } ?? 0
-                Canvas { context, size in
-                    // Without motion, the finished logo just shows for a moment.
-                    SplashFrame(time: still && Demo.splash == nil ? SplashFrame.settled : time).draw(in: context, size: size)
-                }
+                // Without motion, the finished logo just shows for a moment.
+                let frame = SplashFrame(time: still && Demo.splash == nil ? SplashFrame.settled : time)
+                Canvas { context, size in frame.draw(in: context, size: size) }
+                    .opacity(1 - frame.fade)
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
@@ -31,8 +31,8 @@ struct Splash: View {
 
 /// One moment of the animation, worked out from the time alone. Sizes are the icon's own, out of 1024.
 struct SplashFrame {
-    static let length = 1.45
-    static let settled = 1.0
+    static let length = 1.95
+    static let settled = 1.4
     var time: Double
 
     /// How far along something is between two moments, from 0 to 1.
@@ -43,17 +43,30 @@ struct SplashFrame {
     var ring: Double { easeInOut(part(0.05, 0.55)) }
     var fill: Double { easeOut(part(0.40, 0.68)) }
     var check: Double { easeOut(part(0.60, 0.84)) }
-    var scale: Double { 1 + 0.08 * sin(.pi * part(0.74, 0.98)) + 0.5 * pow(part(1.12, 1.45), 3) }
-    /// How much of the screen the opening has uncovered.
-    var open: Double { pow(part(1.12, 1.45), 2.2) }
+    var scale: Double { 1 + 0.08 * sin(.pi * part(0.74, 0.98)) }
+    /// The name sliding out from under the logo.
+    var name: Double { easeOut(part(0.88, 1.24)) }
+    /// The app coming through.
+    var fade: Double { easeInOut(part(1.60, 1.95)) }
 
     func draw(in context: GraphicsContext, size: CGSize) {
         let lilac = Color(hex: 0xC9B3FF), lemon = Color(hex: 0xD2FF52), ink = Color(hex: 0x211A33)
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(lilac))
 
+        // The logo starts in the middle and moves up a little to make room for the name.
+        let middle = size.height / 2 - 29 * name
+        if name > 0 {
+            var word = context
+            // Nothing shows above the bottom of the logo, so the name seems to come from behind it.
+            word.clip(to: Path(CGRect(x: 0, y: middle + 52, width: size.width, height: size.height)))
+            word.opacity = min(1, name * 1.5)
+            word.draw(Text("Trackr.").font(.system(size: 34, weight: .bold)).kerning(-0.8).foregroundStyle(ink),
+                      at: CGPoint(x: size.width / 2, y: middle + 30 + 58 * name))
+        }
+
         // The logo is 104 points across, a little bigger than the icon on the Home Screen.
         var logo = context
-        logo.translateBy(x: size.width / 2, y: size.height / 2)
+        logo.translateBy(x: size.width / 2, y: middle)
         logo.scaleBy(x: scale * 104 / 624, y: scale * 104 / 624)
         if fill > 0 {
             let r = 290 * fill
@@ -70,13 +83,6 @@ struct SplashFrame {
                 $0.addLine(to: CGPoint(x: 128, y: -94))
             }
             logo.stroke(tick.trimmedPath(from: 0, to: check), with: .color(ink), style: StrokeStyle(lineWidth: 60, lineCap: .round, lineJoin: .round))
-        }
-        if open > 0 {
-            // A hole grows from the middle until the app is all there is.
-            let r = open * hypot(size.width, size.height) / 2
-            var hole = context
-            hole.blendMode = .destinationOut
-            hole.fill(Path(ellipseIn: CGRect(x: size.width / 2 - r, y: size.height / 2 - r, width: r * 2, height: r * 2)), with: .color(.black))
         }
     }
 }
