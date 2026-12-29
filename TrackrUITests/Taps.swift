@@ -443,6 +443,14 @@ final class Taps: XCTestCase {
         XCTAssertFalse(app.buttons["Taken"].exists, "no pill left")
     }
 
+    func testSGuideMore() {
+        open("-tab", "you", "-guide", "yes")
+        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62)), high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.40))
+        low.press(forDuration: 0.1, thenDragTo: high, withVelocity: 200, thenHoldForDuration: 0.5); sleep(1)
+        shot("g-themes")
+        open("-sheet", "widgets", "-guide", "yes"); shot("g-widgets")
+    }
+
     /// The pictures in the guide for friends.
     func testSGuide() {
         let g = ["-guide", "yes"]
@@ -526,7 +534,7 @@ final class Taps: XCTestCase {
     /// Puts a real widget on the Home Screen.
     func testGHomeScreen() {
         phone("light")
-        open("-theme", "plain-phone", "-taps")
+        open("-theme", "lemon-phone", "-taps", "-guide", "yes")
         sleep(3)
         XCUIDevice.shared.press(.home)
         sleep(2)
