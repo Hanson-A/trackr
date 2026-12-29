@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// The app icon drawing itself when Trackr opens, then its name, then the app fades in. It starts on the launch screen's lilac, so there's no jump.
+/// It plays once each time the app starts, not when you come back to it.
 struct Splash: View {
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var start: Date? = nil
@@ -9,7 +10,7 @@ struct Splash: View {
     var body: some View {
         if !gone {
             TimelineView(.animation) { timeline in
-                let time = Demo.splash ?? start.map { timeline.date.timeIntervalSince($0) } ?? 0
+                let time = Demo.splash ?? start.map { timeline.date.timeIntervalSince($0) / SplashFrame.pace } ?? 0
                 // Without motion, the finished logo just shows for a moment.
                 let frame = SplashFrame(time: still && Demo.splash == nil ? SplashFrame.settled : time)
                 Canvas { context, size in frame.draw(in: context, size: size) }
@@ -22,7 +23,7 @@ struct Splash: View {
             .task {
                 guard Demo.splash == nil else { return }
                 start = Date()
-                try? await Task.sleep(for: .seconds(still ? 0.7 : SplashFrame.length))
+                try? await Task.sleep(for: .seconds(still ? 0.7 : SplashFrame.length * SplashFrame.pace))
                 withAnimation(still ? .easeOut(duration: 0.25) : nil) { gone = true }
             }
         }
@@ -31,6 +32,8 @@ struct Splash: View {
 
 /// One moment of the animation, worked out from the time alone. Sizes are the icon's own, out of 1024.
 struct SplashFrame {
+    /// Real seconds for each second below. Higher is slower.
+    static let pace = 1.35
     static let length = 1.95
     static let settled = 1.4
     var time: Double

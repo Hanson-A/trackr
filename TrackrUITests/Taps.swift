@@ -10,7 +10,7 @@ final class Taps: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-demo"] + extra
         app.launch()
-        sleep(3)
+        sleep(4)
     }
 
     private func shot(_ name: String) {
@@ -547,6 +547,11 @@ final class Taps: XCTestCase {
         }
         open("-tab", "today", "-theme", "gray-dark")
         XCTAssertTrue(app.buttons["Plan your day"].isHittable, "the animation should be gone")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertTrue(looksDark(), "coming back shouldn't play it again")
+        shot("splash-back")
         for side in ["light", "dark"] {
             for tab in ["today", "nutrition", "focus", "workouts", "you"] {
                 open("-tab", tab, "-theme", "gray-" + side)
