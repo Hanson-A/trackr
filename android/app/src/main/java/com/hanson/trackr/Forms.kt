@@ -84,7 +84,7 @@ fun rememberNotificationAsk(): () -> Unit {
 
 // Add
 
-enum class Kind(val icon: String) { Task("today"), Routine("repeat"), Food("bowl"), Medicine("pill") }
+enum class Kind(val icon: String) { Task("today"), Routine("repeat"), Food("apple"), Medicine("pill") }
 
 @Composable
 fun AddSheet(first: Kind) {

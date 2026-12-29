@@ -37,13 +37,19 @@ class TapsTest {
     }
 
     private fun shot(name: String) { phone.takeScreenshot(File(app.getExternalFilesDir(null), "$name.png")) }
-    private fun find(what: BySelector): UiObject2 = phone.wait(Until.findObject(what), 4000) ?: throw AssertionError("not on screen: $what")
+    /** The test tool keeps old labels around while something on screen is always moving, so it's told to look again. */
+    private fun fresh() { if (Build.VERSION.SDK_INT >= 34) tools.uiAutomation.clearCache() }
+    private fun find(what: BySelector): UiObject2 {
+        repeat(8) { fresh(); phone.findObject(what)?.let { return it }; Thread.sleep(500) }
+        shot("not-found"); throw AssertionError("not on screen: $what")
+    }
     private fun tap(what: BySelector) { find(what).click(); Thread.sleep(900) }
     private fun type(field: String, text: String) { tap(By.desc(field)); phone.executeShellCommand("input text ${text.replace(" ", "%s")}"); Thread.sleep(900) }
     private fun hideKeyboard() { if ("mInputShown=true" in phone.executeShellCommand("dumpsys input_method")) { phone.pressBack(); Thread.sleep(500) } }
     private fun reach(what: BySelector): UiObject2 {
         val w = phone.displayWidth; val h = phone.displayHeight
         repeat(9) {
+            fresh()
             // Clear of the nav bar and the phone's own gesture strip.
             phone.findObject(what)?.let { if (it.visibleCenter.y < h * 0.86) return it }
             phone.swipe(w / 2, h * 7 / 10, w / 2, h * 4 / 10, 25)
@@ -99,7 +105,7 @@ class TapsTest {
         assertTrue(Store.data.doses(Store.date).all { it.isDone }); find(By.descStartsWith("Taken, 11"))
         tap(By.descStartsWith("Medicine at 8")); shot("medicine-info"); phone.click(phone.displayWidth / 2, phone.displayHeight * 7 / 10)
         assertTrue(phone.wait(Until.gone(By.text("1 capsule")), 3000)); Thread.sleep(600)
-        reach(By.desc("2 L, empty")).click(); Thread.sleep(900); shot("water-tapped"); assertTrue(Store.data.cups(Store.today) == 8); shot("water-full")
+        reach(By.desc("2 L, empty")).click(); Thread.sleep(900); shot("water-tapped"); assertTrue(Store.data.cups(Store.today) == 8); find(By.desc("2 L, full")); shot("water-full")
         tap(By.desc("Add")); tap(By.text("Medicine")); shot("medicine-new")
     }
 
@@ -175,8 +181,8 @@ class TapsTest {
         assertTrue("planned food isn't counted", Store.data.foods(today).total().kcal == eaten && Store.data.planned(today).size == 2)
         reach(By.desc("Not eaten yet, White bread")); shot("plan-diary")
         tap(By.desc("Not eaten yet, White bread")); shot("plan-ticked"); assertTrue(Store.data.foods(today).any { it.name == "White bread" })
-        tap(By.desc("Ate White bread")); assertTrue(Store.data.planned(today).size == 2); tap(By.desc("Not eaten yet, White bread"))
-        tap(By.desc("Options for Egg white")); shot("plan-options"); tap(By.text("Replace")); Thread.sleep(600)
+        reach(By.desc("Ate White bread")).click(); Thread.sleep(900); assertTrue(Store.data.planned(today).size == 2); reach(By.desc("Not eaten yet, White bread")).click(); Thread.sleep(900)
+        reach(By.desc("Options for Egg white")).click(); Thread.sleep(900); shot("plan-options"); tap(By.text("Replace")); Thread.sleep(600)
         search("banana"); shot("plan-replace"); tap(By.descStartsWith("Add Banana")); Thread.sleep(900); shot("plan-replaced")
         assertTrue(Store.data.planned(today).isEmpty() && Store.data.foods(today).any { it.name.startsWith("Banana") })
         repeat(3) { phone.swipe(540, 800, 540, 1900, 12); Thread.sleep(500) }
