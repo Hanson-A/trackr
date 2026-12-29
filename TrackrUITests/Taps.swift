@@ -428,7 +428,7 @@ final class Taps: XCTestCase {
         box.typeText("Pack a bag\n")
         app.buttons["Save"].firstMatch.tap()
         sleep(1)
-        app.buttons["Done"].firstMatch.tap()
+        app.buttons["Close"].firstMatch.tap()
         sleep(1)
         XCTAssertTrue(app.staticTexts["Pack a bag"].waitForExistence(timeout: 3), "a routine's task should show on its day")
 
