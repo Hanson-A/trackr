@@ -13,6 +13,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -93,13 +94,14 @@ fun Modifier.box(fill: Color, line: Color, shape: Shape): Modifier =
 fun Modifier.scrolls(): Modifier = verticalScroll(rememberScrollState())
 
 /** A tap that squeezes a little, like on the iPhone. */
-fun Modifier.tap(label: String? = null, scale: Float = 0.95f, enabled: Boolean = true, role: Role? = Role.Button, action: () -> Unit): Modifier = composed {
+fun Modifier.tap(label: String? = null, scale: Float = 0.95f, enabled: Boolean = true, role: Role? = Role.Button,
+                 holdLabel: String? = null, hold: (() -> Unit)? = null, action: () -> Unit): Modifier = composed {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val size by animateFloatAsState(if (pressed) scale else 1f, spring(0.5f, Spring.StiffnessMediumLow), label = "press")
     graphicsLayer { scaleX = size; scaleY = size }
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
-        .clickable(touch, null, enabled, role = role, onClick = action)
+        .combinedClickable(touch, null, enabled, role = role, onLongClickLabel = holdLabel, onLongClick = hold, onClick = action)
 }
 
 @Composable

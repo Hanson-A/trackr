@@ -74,6 +74,15 @@ class LogicTest {
         assertEquals(null, AppData(settings = AppSettings(planReminder = false)).nextReminder(monday.atTime(5, 0)))
     }
 
+    @Test fun changingAMedicine() {
+        val taken = data.toggle(data.doses(monday).first(), key)
+        val moved = taken.save(Medicine("M", "Pill", "2", listOf(500, 1320)), key)
+        assertEquals(listOf(500, 1320), moved.doses(monday).map { it.minutes })
+        assertEquals("taken stays taken when the time moves", listOf(true, false), moved.doses(monday).map { it.isDone })
+        assertEquals(listOf(true), taken.save(Medicine("M", "Pill", "1", listOf(480)), key).doses(monday).map { it.isDone })
+        assertTrue(taken.deleteMedicine("M").doses(monday).isEmpty())
+    }
+
     @Test fun weekdays() {
         assertEquals(1, Day.weekday(LocalDate.of(2026, 12, 27)))
         assertEquals("Weekdays", Day.list(setOf(2, 3, 4, 5, 6))); assertEquals("Mon, Wed", Day.list(setOf(4, 2)))

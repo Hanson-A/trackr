@@ -277,9 +277,22 @@ fun AppData.save(item: PlanItem): AppData =
     if (items.any { it.id == item.id }) copy(items = items.map { if (it.id == item.id) item else it })
     else copy(items = items + item).remember(item)
 
-fun AppData.save(medicine: Medicine): AppData =
-    if (medicines.any { it.id == medicine.id }) copy(medicines = medicines.map { if (it.id == medicine.id) medicine else it })
-    else copy(medicines = medicines + medicine)
+/** Adds a medicine or changes one. A dose already taken today stays taken when its time moves. */
+fun AppData.save(medicine: Medicine, today: String): AppData {
+    val before = medicines.firstOrNull { it.id == medicine.id } ?: return copy(medicines = medicines + medicine)
+    val new = copy(medicines = medicines.map { if (it.id == medicine.id) medicine else it })
+    val pairs = before.times.sorted().zip(medicine.times.sorted())
+    if (before.times.size != medicine.times.size || pairs.all { it.first == it.second }) return new
+    val ticks = done[today].orEmpty(); val later = moved[today].orEmpty()
+    fun key(time: Int) = "${medicine.id}-$time"
+    val old = before.times.map(::key).toSet()
+    val ticked = pairs.mapNotNull { (from, to) -> ticks[key(from)]?.let { key(to) to it } }
+    // A time put off with Later only makes sense for the time it had.
+    val put = pairs.filter { it.first == it.second }.mapNotNull { (time, _) -> later[key(time)]?.let { key(time) to it } }
+    return new.copy(done = done + (today to ticks - old + ticked), moved = moved + (today to later - old + put))
+}
+
+fun AppData.deleteMedicine(id: String) = copy(medicines = medicines.filter { it.id != id })
 
 /** Saves a routine and its tasks in one go. */
 fun AppData.save(routine: DayRoutine, tasks: List<PlanItem>): AppData {

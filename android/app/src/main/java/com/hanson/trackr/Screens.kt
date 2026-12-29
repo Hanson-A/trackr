@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -156,7 +157,7 @@ fun MedicinePart(addMedicine: () -> Unit) {
             FlatButton("Add medicine", Modifier.fillMaxWidth(), "plus", action = addMedicine)
         } else Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
             for (group in doses.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) { for (dose in group) PillDose(dose) }
-            Note("Tap a pill for its name, and the check once you've taken it.")
+            Note("Tap a pill for its name, or hold it to change or delete it.")
         }
     }
 }
@@ -170,9 +171,17 @@ private fun PillDose(dose: DayRow) {
     var takes by remember { mutableIntStateOf(0) }
     val drawn by animateFloatAsState(if (dose.isDone) 1f else 0f, spring(0.8f, Spring.StiffnessMediumLow), label = "check")
     val time = timeText(dose.minutes ?: 0)
+    var held by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Medicine?>(null) }
+    var deleting by remember { mutableStateOf<Medicine?>(null) }
+    val medicine = Store.data.medicines.firstOrNull { it.id == (dose.source as? DayRow.Source.Dose)?.id }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box {
-            Box(Modifier.tap("Medicine at $time") { shown = true }.size(64.dp, 48.dp), Alignment.Center) { Icon("pill", 46.dp, theme.listIcon, Modifier.hop(takes, 10.dp)) }
+            Box(Modifier.tap("Medicine at $time", holdLabel = "Edit or delete", hold = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); held = true }) { shown = true }.size(64.dp, 48.dp), Alignment.Center) { Icon("pill", 46.dp, theme.listIcon, Modifier.hop(takes, 10.dp)) }
+            DropdownMenu(held, { held = false }) {
+                DropdownMenuItem({ T("Edit dose and times") }, { held = false; editing = medicine })
+                DropdownMenuItem({ T("Delete") }, { held = false; deleting = medicine })
+            }
             DropdownMenu(shown, { shown = false }) {
                 Column(Modifier.padding(16.dp, 8.dp), Arrangement.spacedBy(2.dp)) {
                     T(dose.title, Type.headline)
@@ -192,6 +201,8 @@ private fun PillDose(dose: DayRow) {
             }
         }
     }
+    editing?.let { one -> Sheet({ editing = null }) { MedicineForm(one) } }
+    deleting?.let { AskDelete(it) { deleting = null } }
 }
 
 @Composable

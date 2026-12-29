@@ -211,12 +211,16 @@ fun MedicineForm(start: Medicine) {
     val ask = rememberNotificationAsk()
     SheetFrame(
         if (exists) "Edit medicine" else "New medicine", if (exists) "Save" else "Add medicine", canSave = medicine.name.isNotBlank(),
-        delete = if (exists) ({ Store.change { copy(medicines = medicines.filter { it.id != medicine.id }) } }) else null,
+        delete = if (exists) ({ Store.change { deleteMedicine(medicine.id) } }) else null,
         save = {
-            Store.change { save(medicine.copy(name = medicine.name.trim(), dose = medicine.dose.trim(), times = medicine.times.distinct().sorted())) }
+            Store.change { save(medicine.copy(name = medicine.name.trim(), dose = medicine.dose.trim(), times = medicine.times.distinct().sorted()), Store.today) }
             if (medicine.remind) ask()
         },
     ) {
+        if (!exists && Store.data.medicines.isNotEmpty()) {
+            MedicineList()
+            SectionTitle("Add another")
+        }
         Field("Name", "Medicine name", medicine.name) { medicine = medicine.copy(name = it) }
         Field("Dose", "1 capsule", medicine.dose) { medicine = medicine.copy(dose = it) }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -236,6 +240,42 @@ fun MedicineForm(start: Medicine) {
         }
     }
 }
+
+/** The medicines you already have, to change or delete. */
+@Composable
+private fun MedicineList() {
+    val theme = LocalTheme.current
+    var editing by remember { mutableStateOf<Medicine?>(null) }
+    var deleting by remember { mutableStateOf<Medicine?>(null) }
+    Column {
+        SectionTitle("Your medicines", "${Store.data.medicines.size}")
+        for (medicine in Store.data.medicines) key(medicine.id) {
+            Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).tap(scale = 0.98f) { editing = medicine }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                    Icon("pill", 26.dp, theme.listIcon)
+                    Column {
+                        T(medicine.name, Type.headline)
+                        val times = medicine.times.sorted().map { timeText(it) }
+                        T((listOf(medicine.dose) + times).filter { it.isNotEmpty() }.joinToString(), Type.foot, theme.secondary)
+                    }
+                }
+                Options("Options for ${medicine.name}", "dots") { item ->
+                    item("Edit") { editing = medicine }
+                    item("Delete") { deleting = medicine }
+                }
+            }
+            Line()
+        }
+    }
+    editing?.let { one -> Sheet({ editing = null }) { MedicineForm(one) } }
+    deleting?.let { AskDelete(it) { deleting = null } }
+}
+
+/** Asks first, because a medicine takes its reminders with it. */
+@Composable
+fun AskDelete(medicine: Medicine, close: () -> Unit) = Ask(
+    "Delete ${medicine.name}?", if (medicine.times.size > 1) "All ${medicine.times.size} of its times and reminders go too." else "Its reminder goes too.", "Delete", close,
+) { Store.change { deleteMedicine(medicine.id) } }
 
 // Planning and routines
 
