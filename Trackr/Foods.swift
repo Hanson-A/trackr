@@ -25,7 +25,7 @@ final class FoodList: @unchecked Sendable {
             let item = FoodItem(id: "usda-\(id)", name: name, kind: kinds[min(4, max(0, Int(n(3))))],
                                 per100: Nutrients(kcal: n(4), protein: n(5), carbs: n(6), fat: n(7), fiber: maybe(8), sugar: maybe(9),
                                                   satFat: maybe(10), sodium: maybe(11)),
-                                portions: portions, isCommon: common)
+                                portions: portions, source: id < 0 ? .openFoodFacts : .usda, isCommon: common)
             return Row(item: item, words: Self.words(name), name: name.lowercased(), common: common)
         }
     }
@@ -61,6 +61,17 @@ final class FoodList: @unchecked Sendable {
         return rows.compactMap { row in Self.score(wanted, row.words, common: row.common).map { (row.item, $0) } }
             .sorted { $0.1 < $1.1 }.prefix(limit).map(\.0)
     }
+
+    /// Drops words from the front, usually a brand, until something fits.
+    func searchLoosely(_ text: String) -> [FoodItem] {
+        var words = text.split(separator: " ")
+        while !words.isEmpty {
+            let found = search(words.joined(separator: " "))
+            if !found.isEmpty { return found }
+            words.removeFirst()
+        }
+        return []
+    }
 }
 
 /// Packaged foods and barcodes, from openfoodfacts.org. Needs the internet.
@@ -92,8 +103,15 @@ enum OpenFoodFacts {
         var parts = URLComponents(string: "https://search.openfoodfacts.org/search")
         parts?.queryItems = [URLQueryItem(name: "q", value: text), URLQueryItem(name: "page_size", value: "25"),
                              URLQueryItem(name: "fields", value: fields)]
-        let json = try await get(parts?.url)
-        let hits = json["hits"] as? [[String: Any]] ?? json["products"] as? [[String: Any]] ?? []
+        var hits = (try? await get(parts?.url))?["hits"] as? [[String: Any]] ?? []
+        if hits.count < 3 {
+            // The site's older search finds some that the new one misses.
+            var older = URLComponents(string: "https://world.openfoodfacts.org/cgi/search.pl")
+            older?.queryItems = [URLQueryItem(name: "search_terms", value: text), URLQueryItem(name: "search_simple", value: "1"),
+                                 URLQueryItem(name: "action", value: "process"), URLQueryItem(name: "json", value: "1"),
+                                 URLQueryItem(name: "page_size", value: "25"), URLQueryItem(name: "fields", value: fields)]
+            do { hits += try await get(older?.url)["products"] as? [[String: Any]] ?? [] } catch { if hits.isEmpty { throw error } }
+        }
         var seen = Set<String>()
         return hits.compactMap { food($0, code: $0["code"] as? String ?? UUID().uuidString) }
             .filter { seen.insert("\($0.name)|\($0.brand ?? "")|\(Int($0.per100.kcal))".lowercased()).inserted }
@@ -115,7 +133,9 @@ enum OpenFoodFacts {
                 return sum + (halves.count == 2 && halves[1] > 0 ? halves[0] / halves[1] : halves.first ?? 0)
             }
             guard amount > 0 else { continue }
-            return amount == 1 ? [] : [Portion(label: "1 \(unit)", grams: (grams / amount * 10).rounded() / 10)]
+            // Labels round a third of a cup to 0.33.
+            let exact = Amount.parts.first { abs($0.value - amount) < 0.006 }?.value ?? amount
+            return amount == 1 ? [] : [Portion(label: "1 \(unit)", grams: (grams / exact * 10).rounded() / 10)]
         }
         // Drinks and liquid eggs give millilitres. A Canadian cup is 250.
         return text.range(of: #"\d *ml\b"#, options: .regularExpression) != nil ? [Portion(label: "1 cup", grams: 250)] : []

@@ -130,7 +130,7 @@ struct FoodPicker: View {
             let text = query
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
-            let (list, menus) = await Task.detached { (FoodList.shared.search(text), FastFood.search(text, limit: 60)) }.value
+            let (list, menus) = await Task.detached { (FoodList.shared.searchLoosely(text), FastFood.search(text, limit: 60)) }.value
             guard !Task.isCancelled else { return }
             found = list
             dishes = menus
@@ -405,7 +405,7 @@ struct PortionSheet: View {
                         }
                     }
                     VStack(spacing: 12) {
-                        Menu {
+                        if max(sizes.count, food.choices.count) > 1 { Menu {
                             if sizes.count > 1 {
                                 ForEach(sizes) { size in Button("\(size.usual.label), \(Int(size.per100.kcal.rounded())) Cals") { resized = size; portion = size.usual } }
                             } else {
@@ -415,7 +415,7 @@ struct PortionSheet: View {
                             HStack {
                                 Text(title(portion)).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
                                 Spacer(minLength: 4)
-                                if max(sizes.count, food.choices.count) > 1 { Icon("down", size: 16) }
+                                Icon("down", size: 16)
                             }
                             .foregroundStyle(theme.ink)
                             .padding(.horizontal, 18)
@@ -423,7 +423,7 @@ struct PortionSheet: View {
                             .background(theme.surface, in: RoundedRectangle(cornerRadius: 18))
                             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(theme.outline, lineWidth: outlineWidth) }
                         }
-                        .accessibilityLabel(sizes.count > 1 ? "Size, \(title(portion))" : "Portion, \(title(portion))")
+                        .accessibilityLabel(sizes.count > 1 ? "Size, \(title(portion))" : "Portion, \(title(portion))") }
                         AmountRow(amount: $amount, weighed: portion.isWeight)
                     }
                     if onSave == nil || old != nil { MealChoices(meal: $meal) }
