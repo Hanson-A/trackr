@@ -279,12 +279,12 @@ struct FoodSheet: View {
     @State private var extras = Nutrients()
     @State private var keep = false
 
-    private var exists: Bool { store.data.foods.contains { $0.id == entry.id } }
+    private var exists: Bool { store.isLogged(entry.id) }
 
     var body: some View {
         SheetFrame(title: exists ? "Edit food" : "Quick add", saveLabel: exists ? "Save" : "Add food",
                    canSave: !trimmed(entry.name).isEmpty,
-                   save: save, delete: exists ? { store.data.foods.removeAll { $0.id == entry.id } } : nil) {
+                   save: save, delete: exists ? { store.removeFood(entry.id) } : nil) {
             HStack(spacing: 4) {
                 ForEach(FoodKind.allCases) { kind in choice(kind) }
             }

@@ -94,6 +94,8 @@ struct FoodEntry: Identifiable, Codable, Equatable {
     var amount: Double?
     /// The foods in a meal that was logged as one thing.
     var items: [FoodEntry]?
+    /// Came from the plan, so its tick can be taken back.
+    var fromPlan: Bool?
 
     var nutrients: Nutrients {
         full ?? Nutrients(kcal: Double(calories), protein: Double(protein), carbs: Double(carbs), fat: Double(fat))
@@ -449,6 +451,8 @@ struct AppData: Codable, Equatable {
     var knownTasks: [KnownTask]?
     var medicines: [Medicine] = []
     var foods: [FoodEntry] = []
+    /// Food planned for a day but not eaten yet. Kept apart, so nothing counts it.
+    var plannedFoods: [FoodEntry] = []
     var routines: [WorkoutRoutine] = []
     var folders: [String]?
     var workouts: [WorkoutLog] = []
@@ -507,7 +511,7 @@ extension AppData {
         self.init()
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) throws { value = try c.decodeIfPresent(T.self, forKey: key) ?? value }
-        try read(.items, &items); try read(.dayRoutines, &dayRoutines); try read(.medicines, &medicines); try read(.foods, &foods); try read(.routines, &routines)
+        try read(.items, &items); try read(.dayRoutines, &dayRoutines); try read(.medicines, &medicines); try read(.foods, &foods); try read(.plannedFoods, &plannedFoods); try read(.routines, &routines)
         groupOldRoutines()
         knownTasks = try c.decodeIfPresent([KnownTask].self, forKey: .knownTasks)
         if knownTasks == nil { for item in items.sorted(by: { $0.day < $1.day }) { remember(item) } }
@@ -713,6 +717,10 @@ extension AppData {
             }
         }
         return out.sorted { ($0.minutes ?? 0) < ($1.minutes ?? 0) }
+    }
+
+    func planned(on day: String) -> Nutrients {
+        plannedFoods.filter { $0.day == day }.reduce(Nutrients()) { $0 + $1.nutrients }
     }
 
     func eaten(on day: String) -> Nutrients {

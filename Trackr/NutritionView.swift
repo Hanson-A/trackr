@@ -10,6 +10,8 @@ struct NutritionView: View {
     @State private var cupsBefore = 0
     @State private var goalHits = 0
     @State private var picking: Meal? = nil
+    /// A planned food being replaced with what you really had.
+    @State private var swapping: FoodEntry? = nil
     @State private var saving: SavedMeal? = nil
     @State private var stats = false
     @State private var goals = false
@@ -20,6 +22,8 @@ struct NutritionView: View {
 
     private var day: String { store.foodDay ?? store.today }
     private var isToday: Bool { day == store.today }
+    /// A day that hasn't come yet only has a plan.
+    private var isAhead: Bool { day > store.today }
 
     var body: some View {
         Page {
@@ -29,17 +33,17 @@ struct NutritionView: View {
                 macros
             }
             if store.settings.showMedicine && isToday { medicine }
-            if store.settings.showWater { water }
+            if store.settings.showWater && !isAhead { water }
             if store.settings.showNutrition {
                 diary
                 tools
             }
         }
-        .sheet(item: $food) { entry in
-            Group {
-                if entry.items != nil { MealBuilder(entry: entry) } else if let item = entry.food { PortionSheet(food: item, meal: entry.slot, day: entry.day, old: entry) } else { FoodSheet(entry: entry) }
-            }
-            .styled(store)
+        .sheet(item: $food) { entry in EntrySheet(entry: entry).styled(store) }
+        .sheet(item: $swapping) { entry in
+            FoodPicker(title: "Instead of \(entry.name)", day: entry.day, meal: entry.slot, onAdd: { new in
+                withAnimation { store.swap(entry, for: new) }
+            }).styled(store)
         }
         .sheet(item: $picking) { meal in FoodPicker(day: day, meal: meal).styled(store) }
         .sheet(item: $saving) { meal in MealEditor(meal: meal).styled(store) }
@@ -47,7 +51,7 @@ struct NutritionView: View {
         .sheet(isPresented: $goals) { GoalSheet().styled(store) }
         .sheet(isPresented: $weighing) { WeightSheet().styled(store).presentationDetents([.medium]) }
         .sheet(isPresented: $choosingDay) {
-            DatePicker("Day", selection: dayDate, in: ...store.now, displayedComponents: .date)
+            DatePicker("Day", selection: dayDate, in: ...store.now.addingTimeInterval(90 * 86400), displayedComponents: .date)
                 .datePickerStyle(.graphical).padding(20)
                 .styled(store).presentationDetents([.height(420)]).presentationBackground(theme.background)
         }
@@ -64,19 +68,18 @@ struct NutritionView: View {
     }
 
     private func go(to key: String) {
-        withAnimation(.spring(duration: 0.4, bounce: 0.15)) { store.foodDay = key >= store.today ? nil : key }
+        withAnimation(.spring(duration: 0.4, bounce: 0.15)) { store.foodDay = key == store.today ? nil : key }
     }
 
     private var title: some View {
         HStack {
             arrow("left", "Day before") { go(to: Day.add(-1, to: day)) }
             Button { choosingDay = true } label: {
-                PageTitle(title: "Nutrition", subtitle: isToday ? "Today" : day == Day.add(-1, to: store.today) ? "Yesterday"
-                          : dayDate.wrappedValue.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                PageTitle(title: "Nutrition", subtitle: Day.name(day, today: store.today) + (isAhead ? " (plan)" : ""))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityHint("Choose a day")
-            arrow("right", "Day after") { go(to: Day.add(1, to: day)) }.opacity(isToday ? 0 : 1).disabled(isToday)
+            arrow("right", "Day after") { go(to: Day.add(1, to: day)) }
         }
     }
 
@@ -95,16 +98,22 @@ struct NutritionView: View {
 
     private func section(_ meal: Meal) -> some View {
         let entries = store.foods(on: day).filter { $0.slot == meal }
-        let before = store.foods(on: Day.add(-1, to: day)).filter { $0.slot == meal }
+        let planned = store.planned(on: day).filter { $0.slot == meal }
+        let last = Day.add(-1, to: day)
+        // Before a day that hasn't come yet, yesterday may only have a plan itself.
+        let before = (store.foods(on: last) + (last >= store.today ? store.planned(on: last) : [])).filter { $0.slot == meal }
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
                 Text(meal.label).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if !entries.isEmpty {
                     Text("\(entries.reduce(0) { $0 + $1.calories }) Cals").font(.subheadline).foregroundStyle(theme.secondary)
+                } else if isAhead && !planned.isEmpty {
+                    Text("\(planned.reduce(0) { $0 + $1.calories }) Cals").font(.subheadline).foregroundStyle(theme.secondary)
                 }
-                if !entries.isEmpty || !before.isEmpty {
+                if !entries.isEmpty || !before.isEmpty || (planned.count > 1 && !isAhead) {
                     Menu {
+                        if planned.count > 1 && !isAhead { Button("Ate everything planned") { eat(planned) } }
                         if !before.isEmpty { Button("Copy from the day before") { withAnimation { store.copy(before, to: day, meal: meal) } } }
                         if !entries.isEmpty {
                             if !isToday { Button("Copy to today") { store.copy(entries, to: store.today, meal: meal) } }
@@ -117,7 +126,12 @@ struct NutritionView: View {
                 Button { picking = meal } label: { Icon("plus", size: 22).frame(width: 40, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(Press()).padding(.trailing, -8).accessibilityLabel("Add to \(meal.label)")
             }
+            ForEach(planned) { entry in
+                plannedRow(entry)
+                if entry.id != planned.last?.id || !entries.isEmpty { Line() }
+            }
             ForEach(entries) { entry in
+                HStack(spacing: 6) {
                 Button { food = entry } label: {
                     HStack(spacing: 14) {
                         Icon(entry.kind.icon, size: 24).foregroundStyle(theme.listIcon)
@@ -131,15 +145,56 @@ struct NutritionView: View {
                     .frame(minHeight: 48).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                if entry.fromPlan == true {
+                    Button { withAnimation(.snappy) { store.uneat(entry.id) } } label: { Tick(on: true) }
+                        .buttonStyle(Press()).padding(.trailing, -10).accessibilityLabel("Ate \(entry.name)").accessibilityHint("Puts it back in the plan")
+                }
+                }
                 .contextMenu {
                     if !isToday { Button("Copy to today") { store.copy([entry], to: store.today) } }
                     if entry.items != nil { Button("Split into separate foods") { withAnimation { store.split(id: entry.id) } } }
                     if let item = entry.food { Button(store.isSaved(item) ? "Remove from saved" : "Save this food") { store.toggleSaved(item) } }
-                    Button("Delete", role: .destructive) { withAnimation { store.data.foods.removeAll { $0.id == entry.id } } }
+                    Button("Delete", role: .destructive) { withAnimation { store.removeFood(entry.id) } }
                 }
                 if entry.id != entries.last?.id { Line() }
             }
-            if entries.isEmpty { Line().padding(.top, 4) }
+            if entries.isEmpty && planned.isEmpty { Line().padding(.top, 4) }
+        }
+    }
+
+    private func eat(_ entries: [FoodEntry]) {
+        withAnimation(.snappy) { store.eat(Set(entries.map(\.id))) }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    /// Food you planned. It's quieter than eaten food, and only counts once it's ticked.
+    private func plannedRow(_ entry: FoodEntry) -> some View {
+        HStack(spacing: 2) {
+            Button { food = entry } label: {
+                HStack(spacing: 14) {
+                    Icon(entry.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(entry.name).font(.headline).lineLimit(1)
+                        Text([isAhead ? nil : "Planned", entry.detail, "\(entry.calories) Cals"].compactMap { $0 }.joined(separator: ", "))
+                            .font(.footnote).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                }
+                .foregroundStyle(isAhead ? theme.ink : theme.secondary)
+                .frame(minHeight: 48).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Menu {
+                Button("Replace") { swapping = entry }
+                Button("Change the amount") { food = entry }
+                if entry.items != nil { Button("Split into separate foods") { withAnimation { store.split(id: entry.id) } } }
+                Button("Remove", role: .destructive) { withAnimation { store.removeFood(entry.id) } }
+            } label: { Icon("dots", size: 20).frame(width: 40, height: 44).contentShape(Rectangle()) }
+            .accessibilityLabel("Options for \(entry.name)")
+            if !isAhead {
+                Button { eat([entry]) } label: { Tick(on: false) }
+                    .buttonStyle(Press()).padding(.trailing, -10).accessibilityLabel("Not eaten yet, \(entry.name)").accessibilityHint("Logs it as eaten")
+            }
         }
     }
 
@@ -169,11 +224,12 @@ struct NutritionView: View {
     private static let spots: [Double] = [-130, -50, 174, 30, 133, -9, -90, 78]
 
     private var ring: some View {
-        let eaten = Int(store.data.eaten(on: day).kcal.rounded())
+        let planned = Int(store.data.planned(on: day).kcal.rounded())
+        let eaten = isAhead ? planned : Int(store.data.eaten(on: day).kcal.rounded())
         let goal = max(1, store.settings.calorieGoal + burned)
         let shown = showLeft ? abs(goal - eaten) : eaten
         let share = min(1, Double(eaten) / Double(goal))
-        let recent = Array(store.foods(on: day).suffix(Self.spots.count))
+        let recent = Array((isAhead ? store.planned(on: day) : store.foods(on: day)).suffix(Self.spots.count))
         let size: CGFloat = 172
 
         return ZStack {
@@ -193,6 +249,7 @@ struct NutritionView: View {
                     .animation(.snappy, value: shown)
                 Text(showLeft ? (eaten > goal ? "Cals over" : "Cals left") : "of \(goal.formatted()) Cals")
                     .font(.subheadline).foregroundStyle(theme.secondary)
+                if planned > 0 { Text(isAhead ? "planned" : "\(planned.formatted()) planned").font(.caption).foregroundStyle(theme.secondary) }
                 if burned > 0 { Text("+\(burned) moved").font(.caption).foregroundStyle(theme.secondary) }
             }
             .frame(width: 126, height: 96)
@@ -220,7 +277,7 @@ struct NutritionView: View {
     }
 
     private var macros: some View {
-        let eaten = store.data.eaten(on: day)
+        let eaten = isAhead ? store.data.planned(on: day) : store.data.eaten(on: day)
         return HStack(spacing: 20) {
             macro("Protein", Int(eaten.protein.rounded()), store.settings.proteinGoal, theme.macros[0])
             macro("Carbs", Int(eaten.carbs.rounded()), store.settings.carbsGoal, theme.macros[1])

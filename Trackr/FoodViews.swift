@@ -101,13 +101,23 @@ struct FoodPicker: View {
     @State private var menu: FastFood.Chain?
     @State private var dishes: [FastFood.Dish] = []
     @State private var added: [String] = []
+    /// The Plan side: the same foods, but for a day you pick, and not counted until you tick them.
+    @State private var planning = false
+    @State private var planDay = ""
+    @State private var showPlan = false
+    @State private var editing: FoodEntry?
+
+    /// The day a food goes on. Only the plan can hold food for later days.
+    private var target: String { planning ? planDay : min(day, store.today) }
 
     var body: some View {
         VStack(spacing: 0) {
-            SheetHeader(title: title) { Color.clear }
+            if onAdd == nil { sides } else { SheetHeader(title: title) { Color.clear } }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    if planning { days }
                     if onAdd == nil { MealChoices(meal: $meal) }
+                    if planning { plan }
                     SearchBox(prompt: "Search foods", text: $query) { Task { await searchOnline() } }
                     if query.trimmingCharacters(in: .whitespaces).isEmpty { home } else { results }
                 }
@@ -119,12 +129,18 @@ struct FoodPicker: View {
         .background(theme.background.ignoresSafeArea())
         .overlay(alignment: .bottom) {
             if !added.isEmpty {
-                Button("Done, \(added.count) added") { dismiss() }
+                Button("Done, \(added.count) \(planning ? "planned" : "added")") { dismiss() }
                     .buttonStyle(FlatButton()).padding(20)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.spring(duration: 0.35, bounce: 0.2), value: added.count)
+        .onAppear {
+            guard planDay.isEmpty else { return }
+            planning = onAdd == nil && day > store.today
+            planDay = planning ? day : Day.add(1, to: store.today)
+        }
+        .sheet(item: $editing) { entry in EntrySheet(entry: entry).styled(store) }
         .task(id: query) {
             online = []; note = nil
             let text = query
@@ -141,19 +157,19 @@ struct FoodPicker: View {
             allDishes = false
         }
         .sheet(item: $chosen) { food in
-            PortionSheet(food: food, meal: meal, day: day, onSave: add).styled(store)
+            PortionSheet(food: food, meal: meal, day: target, onSave: add).styled(store)
         }
         .sheet(item: $menu) { chain in
-            MenuSheet(chain: chain, meal: meal, day: day, single: onAdd != nil && !several, onSave: add).styled(store)
+            MenuSheet(chain: chain, meal: meal, day: target, single: onAdd != nil && !several, onSave: add).styled(store)
         }
         .sheet(item: $editingMeal) { saved in MealEditor(meal: saved).styled(store) }
         .sheet(item: $tool) { tool in
             Group {
                 switch tool {
-                case .scan: BarcodeSheet(meal: meal, day: day, onSave: add)
-                case .describe: DescribeSheet(meal: meal, day: day, onSave: add, oneMeal: onAdd == nil)
-                case .quick: FoodSheet(entry: FoodEntry(day: day, meal: meal), onSave: add)
-                case .build: MealBuilder(entry: FoodEntry(name: "", items: [], meal: meal, day: day), onSave: add)
+                case .scan: BarcodeSheet(meal: meal, day: target, onSave: add)
+                case .describe: DescribeSheet(meal: meal, day: target, onSave: add, oneMeal: onAdd == nil)
+                case .quick: FoodSheet(entry: FoodEntry(day: target, meal: meal), onSave: add)
+                case .build: MealBuilder(entry: FoodEntry(name: "", items: [], meal: meal, day: target), onSave: add)
                 case .newMeal: MealEditor(meal: SavedMeal())
                 }
             }
@@ -167,9 +183,122 @@ struct FoodPicker: View {
             onAdd(entry)
             if several { added.append(entry.name) } else { dismiss() }
         } else {
-            store.log(entry)
+            if planning { store.plan(entry) } else { store.log(entry) }
             added.append(entry.name)
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        }
+    }
+
+    // MARK: Planning ahead
+
+    private var sides: some View {
+        HStack(spacing: 0) {
+            Button { dismiss() } label: { Icon("close", size: 20).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain).accessibilityLabel("Close")
+            Spacer(minLength: 0)
+            HStack(spacing: 24) { side("Log food", false); side("Plan", true) }
+            Spacer(minLength: 0)
+            Color.clear.frame(width: 44, height: 44)
+        }
+        .padding(.horizontal, 14).padding(.top, 14)
+    }
+
+    private func side(_ name: String, _ value: Bool) -> some View {
+        let on = planning == value
+        return Button {
+            guard !on else { return }
+            withAnimation(.snappy) { planning = value; added = [] }
+        } label: {
+            Text(name).font(.headline).foregroundStyle(on ? theme.ink : theme.secondary)
+                .frame(minHeight: 44)
+                .overlay(alignment: .bottom) {
+                    Capsule().fill(theme.ink).frame(height: 2.5).scaleEffect(x: on ? 1 : 0.01).opacity(on ? 1 : 0).padding(.bottom, 5)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// Two weeks to pick from, starting today.
+    private var days: some View {
+        let first = min(store.today, planDay.isEmpty ? store.today : planDay)
+        var keys = (0..<14).map { Day.add($0, to: first) }
+        if !keys.contains(planDay) { keys.append(planDay) }
+        return ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(keys, id: \.self) { key in dayButton(key) }
+                }
+                .padding(.horizontal, 20)
+            }
+            .padding(.horizontal, -20)
+            .onAppear { reader.scrollTo(planDay, anchor: .center) }
+        }
+    }
+
+    private func dayButton(_ key: String) -> some View {
+        let on = key == planDay, date = Day.date(fromKey: key) ?? store.now
+        let title = key == store.today ? "Today" : key == Day.add(1, to: store.today) ? "Tomorrow" : date.formatted(.dateTime.weekday(.abbreviated).day())
+        return Button { withAnimation(.snappy) { planDay = key; added = [] } } label: {
+            HStack(spacing: 6) {
+                Text(title).font(.subheadline.weight(.medium))
+                // A dot on days that already have something planned.
+                if !store.planned(on: key).isEmpty { Circle().fill(on ? theme.onHighlight : theme.ink).frame(width: 5, height: 5) }
+            }
+            .foregroundStyle(on ? theme.onHighlight : theme.ink)
+            .padding(.horizontal, 14).frame(minHeight: 36)
+            .background(on ? theme.highlight : theme.surface, in: Capsule())
+            .overlay { Capsule().strokeBorder(on && theme.isDark ? theme.highlight : theme.outline, lineWidth: outlineWidth) }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).id(key)
+        .accessibilityLabel(Day.name(key, today: store.today))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// What the chosen day has so far, folded away so searching stays close.
+    @ViewBuilder private var plan: some View {
+        let entries = Meal.allCases.flatMap { slot in store.planned(on: planDay).filter { $0.slot == slot } }
+        if !entries.isEmpty {
+            let total = Int(store.data.planned(on: planDay).kcal.rounded())
+            VStack(spacing: 0) {
+                Button { withAnimation(.snappy) { showPlan.toggle() } } label: {
+                    HStack {
+                        Text("\(entries.count) planned").font(.headline)
+                        Spacer()
+                        Text("\(total.formatted()) of \(store.settings.calorieGoal.formatted()) Cals").font(.subheadline).foregroundStyle(theme.secondary)
+                            .contentTransition(.numericText(value: Double(total)))
+                        Icon("down", size: 16).rotationEffect(.degrees(showPlan ? 180 : 0))
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityHint(showPlan ? "Hides the foods" : "Shows the foods")
+                if showPlan {
+                    ForEach(entries) { entry in
+                        Line()
+                        HStack(spacing: 14) {
+                            Button { editing = entry } label: {
+                                HStack(spacing: 14) {
+                                    Icon(entry.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(entry.name).font(.headline).lineLimit(1)
+                                        Text("\(entry.slot.label), \(entry.calories) Cals").font(.footnote).foregroundStyle(theme.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Button { withAnimation { store.removeFood(entry.id) } } label: {
+                                Icon("close", size: 16).frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).accessibilityLabel("Remove \(entry.name) from the plan")
+                        }
+                        .frame(minHeight: 48)
+                    }
+                }
+            }
         }
     }
 
@@ -200,7 +329,7 @@ struct FoodPicker: View {
                 list(store.data.savedMeals) { saved in
                     line(saved.name, saved.items.count == 1 ? "1 food" : "\(saved.items.count) foods", "1 serving",
                          Int(saved.perServing.kcal.rounded()), .meal) { chosen = saved.food } quick: {
-                        add(FoodEntry(saved.food, portion: saved.food.usual, meal: meal, day: day))
+                        add(FoodEntry(saved.food, portion: saved.food.usual, meal: meal, day: target))
                     }
                     .contextMenu { Button("Edit") { editingMeal = saved } }
                 }
@@ -282,7 +411,7 @@ struct FoodPicker: View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle(title: "Fast food")
             list(allDishes ? dishes : Array(dishes.prefix(4))) { dish in
-                DishRow(dish: dish) { chosen = dish.usual } add: { add(FoodEntry($0, portion: $0.usual, meal: meal, day: day)) }
+                DishRow(dish: dish) { chosen = dish.usual } add: { add(FoodEntry($0, portion: $0.usual, meal: meal, day: target)) }
             }
             if dishes.count > 4 && !allDishes {
                 Button("Show \(dishes.count - 4) more") { withAnimation { allDishes = true } }
@@ -326,7 +455,7 @@ struct FoodPicker: View {
     private func row(_ food: FoodItem) -> some View {
         let kcal = Int((food.per100.kcal * food.usual.grams / 100).rounded())
         return line(food.name, food.brand, food.usual.label, kcal, food.kind) { chosen = food } quick: {
-            add(FoodEntry(food, portion: food.usual, meal: meal, day: day))
+            add(FoodEntry(food, portion: food.usual, meal: meal, day: target))
         }
     }
 
@@ -363,8 +492,18 @@ struct FoodPicker: View {
 
     private func again(_ entry: FoodEntry) {
         var copy = entry
-        copy.id = UUID(); copy.day = day; copy.meal = meal
+        copy.id = UUID(); copy.day = target; copy.meal = meal
         add(copy)
+    }
+}
+
+/// Opens the right editor for a food that's logged or planned.
+struct EntrySheet: View {
+    var entry: FoodEntry
+    var body: some View {
+        if entry.items != nil { MealBuilder(entry: entry) }
+        else if let item = entry.food { PortionSheet(food: item, meal: entry.slot, day: entry.day, old: entry) }
+        else { FoodSheet(entry: entry) }
     }
 }
 
@@ -442,7 +581,7 @@ struct PortionSheet: View {
                         .disabled(amount <= 0).opacity(amount > 0 ? 1 : 0.4)
                     if let old {
                         Button("Delete", role: .destructive) {
-                            store.data.foods.removeAll { $0.id == old.id }
+                            store.removeFood(old.id)
                             dismiss()
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -844,14 +983,14 @@ struct MealBuilder: View {
     @State private var changing: FoodEntry?
     @State private var keep = false
 
-    private var exists: Bool { store.data.foods.contains { $0.id == entry.id } }
+    private var exists: Bool { store.isLogged(entry.id) }
     private var total: Nutrients { items.reduce(Nutrients()) { $0 + $1.nutrients } }
 
     var body: some View {
         SheetFrame(title: exists ? "Edit meal" : "Build a meal",
                    saveLabel: items.isEmpty ? "Add meal" : "\(exists ? "Save" : "Add meal"), \(Int(total.kcal.rounded()).formatted()) Cals",
                    canSave: !items.isEmpty, save: save,
-                   delete: exists ? { store.data.foods.removeAll { $0.id == entry.id } } : nil) {
+                   delete: exists ? { store.removeFood(entry.id) } : nil) {
             Field(title: "Name (optional)", prompt: items.isEmpty ? "Egg white sandwich" : FoodEntry.name(for: items), text: $name)
             VStack(alignment: .leading, spacing: 4) {
                 SectionTitle(title: "Foods", detail: items.isEmpty ? nil : "\(items.count)")

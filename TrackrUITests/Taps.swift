@@ -191,6 +191,100 @@ final class Taps: XCTestCase {
 
     private func starting(_ text: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch }
 
+    /// Plans food for tomorrow and today, then ticks, unticks, replaces and removes it.
+    func testRPlanFood() {
+        open("-tab", "nutrition")
+        app.buttons["Add"].firstMatch.tap()
+        sleep(1)
+        app.buttons["Plan"].tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["Tomorrow"].isSelected, "the plan starts on tomorrow")
+        app.buttons["Lunch"].firstMatch.tap()
+        let search = app.textFields["Search foods"].firstMatch
+        search.tap(); search.typeText("white bread")
+        sleep(2)
+        app.buttons["Add White bread"].firstMatch.tap()
+        sleep(1)
+        app.buttons["Clear search"].tap()
+        starting("1 planned").tap()
+        sleep(1)
+        shot("plan-tomorrow")
+        XCTAssertTrue(app.buttons["Remove White bread from the plan"].exists)
+        // Two for today.
+        app.buttons["Today"].firstMatch.tap()
+        sleep(1)
+        for food in ["white bread", "egg white"] {
+            search.tap(); search.typeText(food)
+            sleep(2)
+            app.buttons["Add " + food.prefix(1).uppercased() + food.dropFirst()].firstMatch.tap()
+            sleep(1)
+            app.buttons["Clear search"].tap()
+        }
+        app.buttons["Done, 2 planned"].tap()
+        sleep(2)
+        shot("plan-ring")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1,270'")).firstMatch.exists, "planned food isn't counted yet")
+        app.swipeUp()
+        sleep(1)
+        shot("plan-diary")
+        app.buttons["Not eaten yet, White bread"].tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["Ate White bread"].exists)
+        shot("plan-ticked")
+        app.buttons["Ate White bread"].tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["Not eaten yet, White bread"].exists, "the tick can be taken back")
+        app.buttons["Not eaten yet, White bread"].tap()
+        sleep(1)
+        app.buttons["Options for Egg white"].tap()
+        sleep(1)
+        shot("plan-options")
+        app.buttons["Replace"].tap()
+        sleep(1)
+        let other = app.textFields["Search foods"].firstMatch
+        other.tap(); other.typeText("banana")
+        sleep(2)
+        shot("plan-replace")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add Banana'")).firstMatch.tap()
+        sleep(2)
+        XCTAssertFalse(app.buttons["Options for Egg white"].exists, "the replaced food is gone")
+        XCTAssertTrue(starting("Banana").exists, "what was eaten instead is logged")
+        shot("plan-replaced")
+        // Tomorrow keeps its own plan.
+        app.swipeDown(); app.swipeDown()
+        sleep(1)
+        app.buttons["Day after"].tap()
+        sleep(2)
+        shot("plan-ahead")
+        app.swipeUp()
+        sleep(1)
+        XCTAssertFalse(app.buttons["Not eaten yet, White bread"].exists, "nothing to tick before the day comes")
+        app.buttons["Options for White bread"].tap()
+        sleep(1)
+        app.buttons["Remove"].tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["Options for White bread"].exists)
+    }
+
+    /// The same in the dark.
+    func testRPlanLooksDark() {
+        open("-tab", "nutrition", "-theme", "gray-dark")
+        app.buttons["Add"].firstMatch.tap()
+        sleep(1)
+        app.buttons["Plan"].tap()
+        sleep(1)
+        app.buttons["Today"].firstMatch.tap()
+        app.buttons["Dinner"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add '")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        sleep(1)
+        shot("plan-dark")
+        app.buttons["Done, 1 planned"].tap()
+        sleep(1)
+        app.swipeUp()
+        sleep(1)
+        shot("plan-dark-diary")
+    }
+
     /// Several foods in one meal, one of them 3 1/3 cups.
     func testIMeal() {
         open("-tab", "nutrition")

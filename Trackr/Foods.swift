@@ -309,6 +309,16 @@ enum MealReader {
     }
 }
 
+extension Day {
+    /// "Today", "Tomorrow", "Yesterday" or "Thursday, Dec 31".
+    static func name(_ key: String, today: String) -> String {
+        if key == today { return "Today" }
+        if key == add(1, to: today) { return "Tomorrow" }
+        if key == add(-1, to: today) { return "Yesterday" }
+        return date(fromKey: key)?.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) ?? key
+    }
+}
+
 extension Store {
     // MARK: Food
 
@@ -335,28 +345,83 @@ extension Store {
     }
 
     func split(id: UUID) {
-        guard let i = data.foods.firstIndex(where: { $0.id == id }), let items = data.foods[i].items else { return }
-        let entry = data.foods[i]
-        data.foods.replaceSubrange(i...i, with: items.map { item in
-            var new = item
-            new.id = UUID(); new.day = entry.day; new.meal = entry.slot
-            return new
-        })
+        func apart(_ list: inout [FoodEntry]) {
+            guard let i = list.firstIndex(where: { $0.id == id }), let items = list[i].items else { return }
+            let entry = list[i]
+            list.replaceSubrange(i...i, with: items.map { item in
+                var new = item
+                new.id = UUID(); new.day = entry.day; new.meal = entry.slot; new.fromPlan = nil
+                return new
+            })
+        }
+        apart(&data.foods)
+        apart(&data.plannedFoods)
     }
 
+    /// Saves a food where it already is. New food for a day that hasn't come yet goes in the plan.
     func log(_ entry: FoodEntry) {
-        if let i = data.foods.firstIndex(where: { $0.id == entry.id }) { data.foods[i] = entry } else { data.foods.append(entry) }
+        if let i = data.foods.firstIndex(where: { $0.id == entry.id }) {
+            var new = entry
+            new.fromPlan = data.foods[i].fromPlan
+            data.foods[i] = new
+        } else if let i = data.plannedFoods.firstIndex(where: { $0.id == entry.id }) {
+            data.plannedFoods[i] = entry
+        } else if entry.day > today {
+            plan(entry)
+        } else {
+            data.foods.append(entry)
+        }
+    }
+
+    func isLogged(_ id: UUID) -> Bool { data.foods.contains { $0.id == id } || data.plannedFoods.contains { $0.id == id } }
+
+    func removeFood(_ id: UUID) {
+        data.foods.removeAll { $0.id == id }
+        data.plannedFoods.removeAll { $0.id == id }
     }
 
     /// Copies a meal onto another day as new entries.
     func copy(_ entries: [FoodEntry], to day: String, meal: Meal? = nil) {
-        data.foods += entries.map { old in
+        for old in entries {
             var new = old
             new.id = UUID()
             new.day = day
+            new.fromPlan = nil
             if let meal { new.meal = meal }
-            return new
+            log(new)
         }
+    }
+
+    // MARK: Planned food
+
+    func planned(on day: String) -> [FoodEntry] { data.plannedFoods.filter { $0.day == day } }
+
+    func plan(_ entry: FoodEntry) {
+        var new = entry
+        new.fromPlan = nil
+        data.plannedFoods.append(new)
+    }
+
+    /// Ate it: from here on it counts like any other food.
+    func eat(_ ids: Set<UUID>) {
+        let eaten = data.plannedFoods.filter { ids.contains($0.id) }
+        data.plannedFoods.removeAll { ids.contains($0.id) }
+        data.foods += eaten.map { var new = $0; new.fromPlan = true; return new }
+    }
+
+    /// Takes the tick back.
+    func uneat(_ id: UUID) {
+        guard let i = data.foods.firstIndex(where: { $0.id == id }) else { return }
+        plan(data.foods.remove(at: i))
+    }
+
+    /// Had something else instead.
+    func swap(_ old: FoodEntry, for new: FoodEntry) {
+        data.plannedFoods.removeAll { $0.id == old.id }
+        var new = new
+        new.day = old.day
+        new.meal = old.slot
+        log(new)
     }
 
     /// Different foods you've logged, newest first.
