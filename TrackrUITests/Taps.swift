@@ -211,7 +211,7 @@ final class Taps: XCTestCase {
         shot("plan-tomorrow")
         XCTAssertTrue(app.buttons["Remove White bread from the plan"].exists)
         // Two for today.
-        app.buttons["Today"].firstMatch.tap()
+        app.buttons["plan-today"].tap()
         sleep(1)
         for food in ["white bread", "egg white"] {
             search.tap(); search.typeText(food)
@@ -273,7 +273,7 @@ final class Taps: XCTestCase {
         sleep(1)
         app.buttons["Plan"].tap()
         sleep(1)
-        app.buttons["Today"].firstMatch.tap()
+        app.buttons["plan-today"].tap()
         app.buttons["Dinner"].firstMatch.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add '")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
         sleep(1)

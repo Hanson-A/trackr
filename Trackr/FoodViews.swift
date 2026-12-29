@@ -254,6 +254,7 @@ struct FoodPicker: View {
         }
         .buttonStyle(.plain).id(key)
         .accessibilityLabel(Day.name(key, today: store.today))
+        .accessibilityIdentifier(key == store.today ? "plan-today" : "plan-\(key)")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
