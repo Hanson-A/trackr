@@ -1,0 +1,9 @@
+<resources>
+    <color name="lilac">#C9B3FF</color>
+    <!-- The window starts in the lilac of the opening animation, so there's no jump. -->
+    <style name="Trackr" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/lilac</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

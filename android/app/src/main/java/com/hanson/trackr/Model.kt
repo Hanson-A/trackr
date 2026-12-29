@@ -1,0 +1,327 @@
+package com.hanson.trackr
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.UUID
+
+// Everything the app stores, in the same format as the iPhone app. It all lives in one file on the phone.
+
+fun newId(): String = UUID.randomUUID().toString().uppercase()
+
+/** The iPhone app saves moments as seconds since 2001, so this one does too. */
+object Moment {
+    private const val START = 978_307_200.0
+    fun now(): Double = System.currentTimeMillis() / 1000.0 - START
+    fun of(time: LocalDateTime): Double = time.atZone(ZoneId.systemDefault()).toEpochSecond() - START
+    fun minutes(moment: Double): Int {
+        val time = java.time.Instant.ofEpochMilli(((moment + START) * 1000).toLong()).atZone(ZoneId.systemDefault())
+        return time.hour * 60 + time.minute
+    }
+}
+
+@Serializable
+data class PlanItem(
+    val id: String = newId(),
+    val title: String = "",
+    val note: String = "",
+    /** The day a one-off task belongs to, as yyyy-MM-dd. */
+    val day: String = Day.key(LocalDate.now()),
+    /** Minutes after midnight, or null for any time. */
+    val minutes: Int? = null,
+    val remind: Boolean = false,
+    /** 3 high, 2 medium, 1 low */
+    val priority: Int? = null,
+    /** The routine that repeats it. Null means it's just for its day. */
+    val routine: String? = null,
+)
+
+/** A task added before, so it can go on another day without typing it again. */
+@Serializable
+data class KnownTask(
+    val title: String,
+    val note: String = "",
+    val minutes: Int? = null,
+    val priority: Int? = null,
+    val uses: Int = 1,
+    val last: String,
+) {
+    val key: String get() = key(title)
+    companion object { fun key(title: String) = title.trim().lowercase() }
+}
+
+/** A set of tasks that comes back on the days you pick. 1 = Sunday ... 7 = Saturday */
+@Serializable
+data class DayRoutine(val id: String = newId(), val name: String = "", val weekdays: Set<Int> = (1..7).toSet())
+
+@Serializable
+data class Medicine(
+    val id: String = newId(),
+    val name: String = "",
+    val dose: String = "",
+    val times: List<Int> = listOf(8 * 60),
+    val remind: Boolean = true,
+)
+
+@Serializable
+enum class ThemeID {
+    @SerialName("lemon") Lemon, @SerialName("ember") Ember, @SerialName("cobalt") Cobalt,
+    @SerialName("sunset") Sunset, @SerialName("mint") Mint, @SerialName("signal") Signal,
+    @SerialName("mono") Mono, @SerialName("plain") Plain, @SerialName("gray") Gray,
+}
+
+enum class Shade { Phone, Light, Dark }
+
+@Serializable
+data class AppSettings(
+    val name: String = "",
+    val theme: ThemeID = ThemeID.Lemon,
+    val dark: Boolean = false,
+    val matchPhone: Boolean = true,
+    val showMedicine: Boolean = true,
+    val showWater: Boolean = true,
+    /** Millilitres a day, shared out over eight drops. */
+    val waterMl: Int = 2000,
+    /** A nudge every morning to add anything extra for the day. */
+    val planReminder: Boolean = true,
+    val planAt: Int = 5 * 60,
+    /** Whether the welcome screen has been filled in. */
+    val welcomed: Boolean = false,
+) {
+    val shade: Shade get() = if (matchPhone) Shade.Phone else if (dark) Shade.Dark else Shade.Light
+    fun with(shade: Shade) =
+        copy(matchPhone = shade == Shade.Phone, dark = if (shade == Shade.Phone) dark else shade == Shade.Dark)
+}
+
+@Serializable
+data class AppData(
+    val items: List<PlanItem> = emptyList(),
+    val dayRoutines: List<DayRoutine> = emptyList(),
+    val knownTasks: List<KnownTask> = emptyList(),
+    val medicines: List<Medicine> = emptyList(),
+    /** day -> row -> when it was ticked */
+    val done: Map<String, Map<String, Double>> = emptyMap(),
+    /** day -> row -> new time after tapping Later */
+    val moved: Map<String, Map<String, Int>> = emptyMap(),
+    /** day -> full drops, out of eight */
+    val water: Map<String, Int> = emptyMap(),
+    /** day -> millilitres in one drop, so changing the goal doesn't rewrite older days */
+    val waterDrop: Map<String, Double> = emptyMap(),
+    val settings: AppSettings = AppSettings(),
+)
+
+object Water {
+    const val DROPS = 8
+
+    /** "750 ml", "1.25 L" */
+    fun text(ml: Double): String {
+        if (ml < 999.5) return "${Math.round(ml)} ml"
+        val litres = Math.round(ml / 10) / 100.0
+        return (if (litres % 1.0 == 0.0) litres.toInt().toString() else litres.toString()) + " L"
+    }
+}
+
+/** One line on the Today screen, whatever it came from. */
+data class DayRow(
+    val id: String,
+    val source: Source,
+    val title: String,
+    val note: String,
+    val icon: String,
+    val minutes: Int?,
+    val doneAt: Double?,
+    val priority: Int = 0,
+    /** The name of the routine it came from. */
+    val routine: String? = null,
+) {
+    sealed interface Source {
+        data class Item(val id: String) : Source
+        data class Dose(val id: String) : Source
+    }
+    val isDone: Boolean get() = doneAt != null
+}
+
+object Day {
+    fun key(date: LocalDate): String = date.toString()
+    /** 1 = Sunday ... 7 = Saturday, like the iPhone. */
+    fun weekday(date: LocalDate): Int = date.dayOfWeek.value % 7 + 1
+    fun date(key: String): LocalDate? = runCatching { LocalDate.parse(key) }.getOrNull()
+    fun add(days: Long, key: String): String = date(key)?.plusDays(days)?.let(::key) ?: key
+
+    val letters = listOf("S", "M", "T", "W", "T", "F", "S")
+    val names = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    fun list(days: Set<Int>): String = when {
+        days.size == 7 -> "Every day"
+        days == setOf(2, 3, 4, 5, 6) -> "Weekdays"
+        days == setOf(1, 7) -> "Weekends"
+        else -> days.sorted().joinToString(", ") { names[it - 1] }
+    }
+}
+
+private fun text(count: Int, one: String, many: String) = if (count == 1) "1 $one" else "$count $many"
+fun tasks(count: Int) = text(count, "task", "tasks")
+
+// What belongs on a day
+
+private val byTime = compareBy<DayRow>({ it.minutes ?: 9999 }, { -it.priority }, { it.title })
+
+fun AppData.routineOf(item: PlanItem): DayRoutine? = item.routine?.let { id -> dayRoutines.firstOrNull { it.id == id } }
+
+fun AppData.tasksIn(routine: String): List<PlanItem> =
+    items.filter { it.routine == routine }.sortedWith(compareBy({ it.minutes ?: 9999 }, { it.title }))
+
+fun AppData.doses(date: LocalDate): List<DayRow> {
+    val ticks = done[Day.key(date)].orEmpty()
+    return medicines.flatMap { med ->
+        med.times.map { time ->
+            val key = "${med.id}-$time"
+            DayRow(key, DayRow.Source.Dose(med.id), med.name, med.dose, "pill", time, ticks[key])
+        }
+    }.sortedBy { it.minutes }
+}
+
+/** Everything that belongs on a day, in order. */
+fun AppData.rows(date: LocalDate): List<DayRow> {
+    val today = Day.key(date)
+    val ticks = done[today].orEmpty()
+    val later = moved[today].orEmpty()
+    val out = mutableListOf<DayRow>()
+    for (item in items) {
+        val routine = routineOf(item)
+        // One-off tasks stay on their own day. Only routines bring tasks back.
+        val fits = if (item.routine == null) item.day == today else routine != null && Day.weekday(date) in routine.weekdays
+        if (!fits) continue
+        out += DayRow(
+            item.id, DayRow.Source.Item(item.id), item.title, item.note, if (routine == null) "list" else "repeat",
+            later[item.id] ?: item.minutes, ticks[item.id], item.priority ?: 0, routine?.name,
+        )
+    }
+    if (settings.showMedicine) out += doses(date).map { it.copy(minutes = later[it.id] ?: it.minutes) }
+    return out.sortedWith(byTime)
+}
+
+/** One-off tasks from the last two weeks that never got done. They don't move to today by themselves. */
+fun AppData.unfinished(before: String): List<PlanItem> {
+    val oldest = Day.add(-14, before)
+    return items.filter { item ->
+        item.routine == null && item.day < before && item.day >= oldest && done.values.none { item.id in it }
+    }.sortedByDescending { it.day }
+}
+
+// Changes. Each one gives back a new copy.
+
+fun AppData.remember(item: PlanItem): AppData {
+    val key = KnownTask.key(item.title)
+    if (key.isEmpty()) return this
+    val old = knownTasks.firstOrNull { it.key == key }
+    val new = KnownTask(item.title, item.note, item.minutes, item.priority, (old?.uses ?: 0) + 1, item.day)
+    // Newest at the end, so the oldest go first when it's full.
+    return copy(knownTasks = (knownTasks.filter { it.key != key } + new).takeLast(300))
+}
+
+fun AppData.forget(task: KnownTask) = copy(knownTasks = knownTasks.filter { it.key != task.key })
+
+/** Tasks from before that fit what's typed, the ones used most first. Leaves out [without]. */
+fun AppData.suggestions(typed: String, without: List<String> = emptyList(), limit: Int = 12): List<KnownTask> {
+    val text = KnownTask.key(typed)
+    val skip = without.map(KnownTask::key).toSet()
+    return knownTasks.withIndex()
+        .filter { (_, task) -> task.key !in skip && task.key != text && text in task.key }
+        .sortedWith(compareBy({ !it.value.key.startsWith(text) }, { -it.value.uses }, { -it.index }))
+        .take(limit).map { it.value }
+}
+
+fun AppData.toggle(row: DayRow, today: String): AppData {
+    val ticks = done[today].orEmpty()
+    return copy(done = done + (today to if (row.isDone) ticks - row.id else ticks + (row.id to Moment.now())))
+}
+
+fun AppData.later(row: DayRow, today: String, now: Int): AppData {
+    val next = minOf(23 * 60 + 55, (maxOf(now, row.minutes ?: 0) + 60) / 5 * 5)
+    return copy(moved = moved + (today to moved[today].orEmpty() + (row.id to next)))
+}
+
+/** A one-off task for today, typed on the planning screen. */
+fun AppData.plan(title: String, today: String): AppData {
+    val name = title.trim()
+    if (name.isEmpty()) return this
+    // Typed the same as before: it keeps the time, note and priority it had.
+    val old = knownTasks.firstOrNull { it.key == KnownTask.key(name) }
+    val item = PlanItem(title = name, note = old?.note ?: "", day = today, minutes = old?.minutes, priority = old?.priority)
+    return copy(items = items + item).remember(item)
+}
+
+fun AppData.save(item: PlanItem): AppData =
+    if (items.any { it.id == item.id }) copy(items = items.map { if (it.id == item.id) item else it })
+    else copy(items = items + item).remember(item)
+
+fun AppData.save(medicine: Medicine): AppData =
+    if (medicines.any { it.id == medicine.id }) copy(medicines = medicines.map { if (it.id == medicine.id) medicine else it })
+    else copy(medicines = medicines + medicine)
+
+/** Saves a routine and its tasks in one go. */
+fun AppData.save(routine: DayRoutine, tasks: List<PlanItem>): AppData {
+    val kept = tasks.map { it.id }.toSet()
+    var new = copy(
+        dayRoutines = if (dayRoutines.any { it.id == routine.id }) dayRoutines.map { if (it.id == routine.id) routine else it } else dayRoutines + routine,
+        items = items.filter { it.routine != routine.id || it.id in kept },
+    )
+    for (task in tasks) new = new.save(task.copy(routine = routine.id))
+    return new
+}
+
+fun AppData.deleteRoutine(id: String) =
+    copy(dayRoutines = dayRoutines.filter { it.id != id }, items = items.filter { it.routine != id })
+
+fun AppData.cups(day: String): Int = water[day] ?: 0
+
+/** Millilitres in one drop. Today follows the goal. */
+fun AppData.dropSize(): Double = settings.waterMl.toDouble() / Water.DROPS
+
+/** Tapping the last filled drop empties it, any other drop fills up to there. */
+fun AppData.tapCup(index: Int, today: String): AppData = copy(
+    waterDrop = waterDrop + (today to dropSize()),
+    water = water + (today to if (cups(today) == index + 1) index else index + 1),
+)
+
+// Reminders
+
+data class Reminder(val at: LocalDateTime, val id: String, val title: String, val text: String)
+
+fun AppData.planText(date: LocalDate): String {
+    val count = items.count { item -> routineOf(item)?.weekdays?.contains(Day.weekday(date)) == true }
+    return if (count == 0) "What do you want to get done today?" else "${tasks(count)} from your routines today. Anything to add?"
+}
+
+/** Every reminder on one day that isn't about something already done. */
+fun AppData.reminders(date: LocalDate): List<Reminder> {
+    val key = Day.key(date)
+    fun at(minutes: Int) = date.atTime(minutes / 60, minutes % 60)
+    val out = mutableListOf<Reminder>()
+    if (settings.planReminder) out += Reminder(at(settings.planAt), "plan-$key", "Plan your day", planText(date))
+    for (row in rows(date)) {
+        val minutes = row.minutes ?: continue
+        if (row.isDone) continue
+        when (val from = row.source) {
+            is DayRow.Source.Dose -> if (medicines.any { it.id == from.id && it.remind }) {
+                // The medicine's name stays off the lock screen on purpose.
+                out += Reminder(at(minutes), "med-$key-${row.id}", "Time for your medicine", "Open Trackr to tick it off.")
+            }
+            is DayRow.Source.Item -> if (items.any { it.id == from.id && it.remind }) {
+                out += Reminder(at(minutes), "item-$key-${row.id}", row.title, row.note)
+            }
+        }
+    }
+    return out.sortedBy { it.at }
+}
+
+fun AppData.nextReminder(after: LocalDateTime): Reminder? =
+    (0L..8L).firstNotNullOfOrNull { day -> reminders(after.toLocalDate().plusDays(day)).firstOrNull { it.at > after } }
+
+/** What came due between two moments, for when the phone was off or late. */
+fun AppData.due(after: LocalDateTime, until: LocalDateTime): List<Reminder> {
+    val days = generateSequence(after.toLocalDate()) { it.plusDays(1) }.takeWhile { it <= until.toLocalDate() }
+    return days.flatMap { reminders(it) }.filter { it.at > after && it.at <= until }.toList()
+}

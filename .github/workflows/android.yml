@@ -1,0 +1,57 @@
+name: Android
+on:
+  workflow_dispatch:
+    inputs:
+      test: { type: boolean, default: true, description: Use the app on an emulator and take pictures }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - name: Build
+        working-directory: android
+        run: |
+          mkdir -p ../out
+          gradle --console=plain :app:testDebugUnitTest :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest > ../out/build.txt 2>&1 || { grep -E "^e: |FAILED|error:|What went wrong|Could not" -A3 ../out/build.txt | head -80; exit 1; }
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../out/
+          cp "$(ls -d $ANDROID_HOME/build-tools/36* | tail -1)/lib/apksigner.jar" ../out/
+          "$(ls -d $ANDROID_HOME/build-tools/36* | tail -1)/zipalign" -c -P 16 4 ../out/app-release-unsigned.apk && echo aligned
+      - name: Use the app like a person
+        if: inputs.test
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --install emulator "system-images;android-35;google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_7 > /dev/null
+          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /dev/null 2>&1 &
+          adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done'
+          sleep 10
+          adb shell settings put secure show_ime_with_hard_keyboard 1
+          adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+          adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w com.hanson.trackr.test/androidx.test.runner.AndroidJUnitRunner | tee out/results.txt || true
+          adb pull /sdcard/Android/data/com.hanson.trackr/files out/shots || true
+          # The version friends get, signed with a throwaway key, opening from cold.
+          adb uninstall com.hanson.trackr
+          BT=$(ls -d $ANDROID_HOME/build-tools/36* | tail -1)
+          keytool -genkeypair -keystore /tmp/t.jks -storepass throwaway -alias t -keyalg RSA -validity 9 -dname CN=test 2>/dev/null
+          $BT/apksigner sign --ks /tmp/t.jks --ks-pass pass:throwaway --out /tmp/r.apk out/app-release-unsigned.apk
+          adb install /tmp/r.apk; adb logcat -c
+          adb shell screenrecord --time-limit 9 --size 720x1600 /sdcard/open.mp4 & sleep 2
+          adb shell am start -W -n com.hanson.trackr/.MainActivity | tee -a out/results.txt; wait $! || true; sleep 2
+          adb pull /sdcard/open.mp4 out/ || true
+          adb logcat -d -b crash | tail -40 | tee out/crash.txt
+          for f in out/shots/*.png; do mogrify -resize 540x "$f" 2>/dev/null || true; done
+      - name: Hand it over
+        if: always()
+        run: |
+          cd out && git init -q -b android-out && git config user.name "Trackr builds" && git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -qm "Android build of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" android-out

@@ -1,0 +1,10 @@
+<resources>
+    <style name="Trackr" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/lilac</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Android shows its own splash first. It's left empty, and ours carries on from it. -->
+        <item name="android:windowSplashScreenBackground">@color/lilac</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/empty</item>
+    </style>
+</resources>
