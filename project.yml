@@ -19,9 +19,10 @@ targets:
       path: Trackr/Info.plist
       properties:
         CFBundleDisplayName: Trackr
-        CFBundleShortVersionString: "0.8.1"
-        CFBundleVersion: "9"
-        UILaunchScreen: {}
+        CFBundleShortVersionString: "0.9.0"
+        CFBundleVersion: "10"
+        UILaunchScreen:
+          UIColorName: Splash
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSMotionUsageDescription: Counts the steps you walk each day.
         NSHealthShareUsageDescription: Reads your steps and weight, so they show up in Trackr.
@@ -53,8 +54,8 @@ targets:
       path: TrackrWidgets/Info.plist
       properties:
         CFBundleDisplayName: Trackr
-        CFBundleShortVersionString: "0.8.1"
-        CFBundleVersion: "9"
+        CFBundleShortVersionString: "0.9.0"
+        CFBundleVersion: "10"
         NSMotionUsageDescription: Counts the steps you walk each day.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

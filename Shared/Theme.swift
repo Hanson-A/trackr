@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum ThemeID: String, Codable, CaseIterable, Identifiable {
-    case lemon, ember, cobalt, sunset, mint, signal, mono, plain
+    case lemon, ember, cobalt, sunset, mint, signal, mono, plain, gray
     var id: String { rawValue }
     var label: String { rawValue.capitalized }
 }
@@ -46,6 +46,8 @@ struct Theme {
     var flat = false
     /// A light theme whose big card is black.
     var darkHero = false
+    /// A big card that's grey rather than black, so its buttons are lighter.
+    var softHero = false
 
     /// A finished tick. Green in the plain theme, where colour is saved for things like this.
     var doneFill: Color { flat ? taken : action }
@@ -65,8 +67,8 @@ struct Theme {
             // Black cards get dark grey buttons, white cards light grey ones.
             let onBlack = flat ? !isDark : true
             if flat { t.action = onHero; t.onAction = hero }
-            t.surface = Color(hex: onBlack ? 0x3A3A3D : 0xDADADE)
-            t.quietButton = Color(hex: onBlack ? 0x2E2E31 : 0xE4E4E8)
+            t.surface = Color(hex: onBlack ? (softHero ? 0x626268 : 0x3A3A3D) : 0xDADADE)
+            t.quietButton = Color(hex: onBlack ? (softHero ? 0x56565C : 0x2E2E31) : 0xE4E4E8)
             t.ink = onHero
             t.secondary = Color(hex: onBlack ? 0xC4C4C8 : 0x55555A)
             t.divider = t.surface
@@ -89,6 +91,7 @@ struct Theme {
         case .lemon: return look.dark ? dark : lemon
         case .mono: return look.dark ? monoDark : mono
         case .plain: return look.dark ? plainDark : plain
+        case .gray: return look.dark ? grayDark : gray
         case .ember: return look.dark ? ember : emberLight
         case .cobalt: return look.dark ? cobalt : cobaltLight
         case .sunset: return look.dark ? sunset : sunsetLight
@@ -191,6 +194,27 @@ struct Theme {
         listIcon: Color(hex: 0xF5F5F6), water: waterOnDark, taken: Color(hex: 0xF5F5F6),
         notTaken: Color(hex: 0x5A5A64), knob: Color(hex: 0x19191B), quietButton: Color(hex: 0x3A3A42),
         macros: [Color(hex: 0xF5F5F6), Color(hex: 0xF5F5F6), Color(hex: 0xF5F5F6)], isDark: true)
+
+    /// Like Plain, on grey instead of white or black.
+    static let gray = Theme(
+        background: Color(hex: 0xEAEAED), surface: Color(hex: 0xDADADF), ink: Color(hex: 0x1F1F22),
+        secondary: Color(hex: 0x5A5A61), divider: Color(hex: 0xD9D9DE), outline: .clear,
+        action: Color(hex: 0x3E3E43), onAction: .white, actionOutline: .clear,
+        card: .white, hero: Color(hex: 0x3E3E43), onHero: .white,
+        highlight: Color(hex: 0x3E3E43), onHighlight: .white,
+        listIcon: Color(hex: 0x1F1F22), water: waterOnLight, taken: Color(hex: 0x16A34A),
+        notTaken: Color(hex: 0xC2C2C9), knob: .white, quietButton: Color(hex: 0xDADADF),
+        macros: [Color(hex: 0x3E3E43), Color(hex: 0x3E3E43), Color(hex: 0x3E3E43)], isDark: false, flat: true, softHero: true)
+
+    static let grayDark = Theme(
+        background: Color(hex: 0x29292C), surface: Color(hex: 0x3E3E43), ink: .white,
+        secondary: Color(hex: 0xB9B9C0), divider: Color(hex: 0x3B3B40), outline: .clear,
+        action: .white, onAction: Color(hex: 0x1F1F22), actionOutline: .clear,
+        card: Color(hex: 0x36363A), hero: .white, onHero: Color(hex: 0x1F1F22),
+        highlight: .white, onHighlight: Color(hex: 0x1F1F22),
+        listIcon: .white, water: waterOnDark, taken: Color(hex: 0x34C464),
+        notTaken: Color(hex: 0x626269), knob: Color(hex: 0x29292C), quietButton: Color(hex: 0x434348),
+        macros: [.white, .white, .white], isDark: true, flat: true)
 
     /// Plain the other way round: white shapes on black.
     static let plainDark = Theme(

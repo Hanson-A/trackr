@@ -89,7 +89,7 @@ struct YouView: View {
             SectionTitle(title: "Colours")
             Choices(options: [(AppSettings.Shade.phone, "Match phone"), (.light, "Light"), (.dark, "Dark")], value: $store.data.settings.shade)
                 .padding(.bottom, 6)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 20) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 18) {
                 ForEach(ThemeID.allCases) { id in swatch(id) }
             }
         }
@@ -99,7 +99,8 @@ struct YouView: View {
         let on = store.settings.theme == id
         let look = Theme.of(Look(theme: id, dark: store.theme.isDark), phone: store.phoneDark)
         // The two colours that make the theme what it is.
-        let pair = look.flat ? (look.notTaken, look.action) : look.hero != look.card ? (look.hero, look.action)
+        let pair = id == .gray ? (look.isDark ? (Color(hex: 0x6E6E75), Color.white) : (Color(hex: 0xC2C2C9), Color(hex: 0x6E6E75)))
+            : look.flat ? (look.notTaken, look.action) : look.hero != look.card ? (look.hero, look.action)
             : id == .lemon && !look.isDark ? (look.action, look.card) : (look.background, look.action)
         return Button { withAnimation { store.data.settings.theme = id } } label: {
             VStack(spacing: 8) {

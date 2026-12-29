@@ -539,6 +539,28 @@ final class Taps: XCTestCase {
         XCTAssertFalse(looksDark(), "and go light again")
     }
 
+    /// The opening animation, held still at a few moments, and the grey theme.
+    func testPSplashAndGray() {
+        for time in ["0.0", "0.3", "0.5", "0.7", "0.86", "1.0", "1.3", "1.38"] {
+            open("-tab", "today", "-theme", "gray-dark", "-splash", time)
+            shot("splash-" + time.replacingOccurrences(of: ".", with: "_"))
+        }
+        open("-tab", "today", "-theme", "gray-dark")
+        XCTAssertTrue(app.buttons["Plan your day"].isHittable, "the animation should be gone")
+        for side in ["light", "dark"] {
+            for tab in ["today", "nutrition", "focus", "workouts", "you"] {
+                open("-tab", tab, "-theme", "gray-" + side)
+                if tab == "you" { app.swipeUp(); sleep(1) }
+                shot("gray-\(side)-\(tab)")
+            }
+            open("-sheet", "widgets", "-theme", "gray-" + side); shot("gray-\(side)-widgets")
+            open("-theme", "gray-" + side)
+            app.buttons["Add"].firstMatch.tap()
+            sleep(1)
+            shot("gray-\(side)-task")
+        }
+    }
+
     /// Every theme, light and dark, and the switch between them.
     func testNLooks() {
         for id in ["lemon", "ember", "cobalt", "sunset", "mint", "signal", "mono", "plain"] {

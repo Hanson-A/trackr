@@ -19,6 +19,7 @@ struct TrackrApp: App {
             RootView()
                 .environmentObject(store)
                 .environmentObject(steps)
+                .overlay { Splash() }
         }
     }
 }

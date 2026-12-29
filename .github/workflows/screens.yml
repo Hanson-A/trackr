@@ -51,6 +51,14 @@ jobs:
                   n=a['suggestedHumanReadableName']
                   if n.startswith('shot-'): shutil.copy('raw/'+a['exportedFileName'],'shots/'+n.split('_')[0][5:]+'.png')
           P
+          # A video of the app really opening.
+          APP=$(find build/Build/Products -maxdepth 2 -name Trackr.app | head -1)
+          xcrun simctl install "$ID" "$APP"
+          xcrun simctl launch "$ID" com.hanson.trackr -demo -theme gray-dark; sleep 4
+          xcrun simctl terminate "$ID" com.hanson.trackr; sleep 2
+          xcrun simctl io "$ID" recordVideo --codec h264 --force shots/opening.mp4 & REC=$!
+          sleep 3; xcrun simctl launch "$ID" com.hanson.trackr -demo -theme gray-dark; sleep 5
+          kill -INT $REC; wait $REC || true
           grep -E "error:|Test Case|SUCCEEDED|FAILED" test.log > shots/results.txt || true
           for f in shots/*.png; do sips -Z 1400 "$f" >/dev/null; done
           ls -la shots

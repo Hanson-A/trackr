@@ -8,6 +8,8 @@ enum Demo {
     /// Lets the widget test tick something while the sample data is in use.
     static let taps = ProcessInfo.processInfo.arguments.contains("-taps")
     static var tab: AppTab { AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .today }
+    /// Holds the opening animation still at this many seconds, to take its picture.
+    static var splash: Double? { UserDefaults.standard.string(forKey: "splash").flatMap(Double.init) }
     static var sheet: String { on ? UserDefaults.standard.string(forKey: "sheet") ?? "" : "" }
 
     /// A file written by version 0.4, to check that updating keeps everything.
@@ -90,6 +92,7 @@ enum Demo {
     static let fast = false
     static let taps = false
     static var tab: AppTab { .today }
+    static let splash: Double? = nil
     static var sheet: String { "" }
     static var data: AppData { AppData() }
     #endif
