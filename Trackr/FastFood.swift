@@ -31,7 +31,7 @@ final class FastFood: @unchecked Sendable {
     private let bySize: [String: Dish]
 
     private static let sources = [
-        "mcdonalds": "Canadian menu numbers, checked against McDonald's Canada in December 2026.",
+        "mcdonalds": "Canadian menu numbers from December 2026. Burger and chicken calories were checked against McDonald's Canada.",
         "timhortons": "From the Tim Hortons Canada nutrition guide, July 2026.",
         "marybrowns": "From the Mary Brown's nutrition guide, July 2026.",
         "dairyqueen": "From Dairy Queen Canada's website, December 2026.",
@@ -80,6 +80,7 @@ final class FastFood: @unchecked Sendable {
         return (chain.map { [$0] } ?? chains).flatMap(\.dishes).compactMap { dish -> (Dish, Double)? in
             let food = wanted.filter { !dish.chainWords.contains($0) }
             if food.isEmpty { return chain == nil && wanted.joined().count < 3 ? nil : (dish, 200) }
+            if food == dish.words { return (dish, -50) }
             return FoodList.score(food, dish.words, common: true).map { (dish, $0) }
         }
         .sorted { $0.1 < $1.1 }.prefix(limit).map(\.0)
