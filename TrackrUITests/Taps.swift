@@ -429,14 +429,14 @@ final class Taps: XCTestCase {
         app.buttons["Options for Medicine name"].tap(); sleep(1)
         shot("med-options")
         app.buttons["Edit"].firstMatch.tap(); sleep(1)
-        let name = app.textFields["Name"].allElementsBoundByIndex.last { $0.isHittable }!
+        let name = app.textFields.matching(identifier: "Name").allElementsBoundByIndex.last { $0.isHittable }!
         name.tap(); name.typeText(" plus")
         app.buttons["Save"].firstMatch.tap(); sleep(2)
         XCTAssertTrue(app.staticTexts["Medicine name plus"].exists)
         app.buttons["Options for Medicine name plus"].tap(); sleep(1)
         app.buttons["Delete"].firstMatch.tap(); sleep(1)
         shot("med-delete")
-        app.buttons["Delete"].allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(2)
+        app.buttons.matching(identifier: "Delete").allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(2)
         XCTAssertFalse(app.staticTexts["Medicine name plus"].exists)
         shot("med-empty")
         app.swipeDown(velocity: .fast); sleep(1)
