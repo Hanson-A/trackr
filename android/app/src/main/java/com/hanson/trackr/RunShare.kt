@@ -124,6 +124,8 @@ class RunCard(private val context: Context, private val log: RunLog, private val
 object MapPicture {
     private const val SIZE = 360
     private const val DENSITY = 3f
+    /** MapLibre prints its own credit at the very bottom, where the numbers would cover it. That strip is cut off, and the card has the full credit instead. */
+    private const val STRIP = 40
     /** Web Mercator, from 0 to 1 across the world. */
     private fun x(lon: Double) = (lon + 180) / 360
     private fun y(lat: Double) = sin(lat * PI / 180).let { 0.5 - ln((1 + it) / (1 - it)) / (4 * PI) }
@@ -141,8 +143,8 @@ object MapPicture {
         val midX = (left + right) / 2; val midY = (top + bottom) / 2 - side / 2 + whole / 2
         // MapLibre's world is 512 points across at zoom 0.
         val zoom = log2(SIZE / (whole * 512))
-        val map = shoot(context, LatLng(lat(midY), midX * 360 - 180), zoom) ?: return null
-        val out = map.copy(Bitmap.Config.ARGB_8888, true)
+        val map = shoot(context, LatLng(lat(midY + STRIP / 2.0 / SIZE * whole), midX * 360 - 180), zoom) ?: return null
+        val out = Bitmap.createBitmap(map, 0, 0, map.width, minOf(map.width, map.height)).copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(out); val scale = out.width / whole
         fun px(p: RoutePoint) = ((x(p.lon) - midX) * scale + out.width / 2.0).toFloat() to ((y(p.lat) - midY) * scale + out.height / 2.0).toFloat()
         for ((color, width) in listOf(android.graphics.Color.WHITE to 24f, RouteLook.line.toArgb() to 15f)) {
@@ -159,7 +161,7 @@ object MapPicture {
     private suspend fun shoot(context: Context, center: LatLng, zoom: Double): Bitmap? = suspendCancellableCoroutine { done ->
         MapLibre.getInstance(context)
         val camera = CameraPosition.Builder().target(center).zoom(zoom).build()
-        val options = MapSnapshotter.Options(SIZE, SIZE).withPixelRatio(DENSITY).withCameraPosition(camera).withLogo(false).withStyleBuilder(Style.Builder().fromUri(RouteLook.style(false)))
+        val options = MapSnapshotter.Options(SIZE, SIZE + STRIP).withPixelRatio(DENSITY).withCameraPosition(camera).withLogo(false).withStyleBuilder(Style.Builder().fromUri(RouteLook.style(false)))
         val shooter = MapSnapshotter(context, options)
         shooter.start({ if (done.isActive) done.resume(it.bitmap) }, { if (done.isActive) done.resume(null) })
         done.invokeOnCancellation { android.os.Handler(android.os.Looper.getMainLooper()).post { shooter.cancel() } }

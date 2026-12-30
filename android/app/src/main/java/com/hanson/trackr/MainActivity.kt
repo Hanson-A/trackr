@@ -102,6 +102,8 @@ private fun Tabs() {
                 Tab.You -> YouScreen()
             }
         }
+        // Keeps the clock readable while a page scrolls under it.
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(theme.background.copy(alpha = 0.92f)))
         BottomBar(tab, tabs, haze, Modifier.align(Alignment.BottomCenter), { picked = it }) { adding = true }
         FullScreen(Store.training && Store.data.activeWorkout != null, { Store.training = false }) { ActiveWorkoutScreen() }
         FullScreen(RunEngine.showing, { RunEngine.close() }) { RunScreen() }

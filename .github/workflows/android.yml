@@ -49,6 +49,7 @@ jobs:
             timeout 260 adb shell am instrument -w -e class com.hanson.trackr.TapsTest#$t com.hanson.trackr.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | grep -vE "^$|^Time" | head -14 | tee -a out/results.txt || say "$t took too long"
           done
           timeout 120 adb pull /sdcard/Android/data/com.hanson.trackr/files out/shots || true
+          timeout 40 adb logcat -d | grep -iE "mbgl|maplibre|glyph|font" | tail -80 > out/map.txt || true
           # The version friends get, signed with a throwaway key, opening from cold.
           timeout 60 adb uninstall com.hanson.trackr || true
           BT=$(ls -d $ANDROID_HOME/build-tools/36* | tail -1)

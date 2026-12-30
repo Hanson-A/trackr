@@ -305,7 +305,7 @@ class TapsTest {
         tap(By.text("Finish")); Thread.sleep(1200); assertTrue(Store.data.workouts.size == 4 && Store.data.workouts.last().exercises.first().sets.any { it.weight == 140.0 })
         reach(By.text("Records")); shot("workouts-2")
         phone.swipe(500, 700, 500, 1900, 10); Thread.sleep(600); phone.swipe(500, 700, 500, 1900, 10); Thread.sleep(800); tap(By.text("New routine")); type("Name", "Legs"); hideKeyboard(); reach(By.text("Add exercise")).click(); Thread.sleep(1800)
-        fresh(); phone.findObjects(By.text("Popular")).first(); phone.swipe(500, 1600, 500, 1300, 10); Thread.sleep(500); tap(By.textContains("Squat")); shot("picking"); tap(By.text("Add 1 exercise")); Thread.sleep(1000); shot("routine-form")
+        type("Search exercises", "squat"); hideKeyboard(); Thread.sleep(900); tap(By.textStartsWith("Squat")); shot("picking"); tap(By.text("Add 1 exercise")); Thread.sleep(1000); shot("routine-form")
         reach(By.text("Add routine")).click(); Thread.sleep(1200); assertTrue(Store.data.routines.any { it.name == "Legs" && it.exercises.size == 1 })
     }
 
@@ -320,6 +320,12 @@ class TapsTest {
         Thread.sleep(3000); shot("run-going"); phone.openNotification(); Thread.sleep(1500); shot("run-notification"); phone.pressBack(); Thread.sleep(900)
         tap(By.text("Pause")); shot("run-paused"); assertTrue(RunEngine.live!!.isPaused); tap(By.text("Resume")); tap(By.text("Finish")); shot("run-ending"); tap(By.text("Finish and save")); Thread.sleep(1500); shot("run-done")
         assertTrue(RunEngine.live == null && Store.data.runs.size == 5)
+        // The photo kind, on a made-up sunset, straight from the drawing code.
+        val sky = android.graphics.Bitmap.createBitmap(1200, 1600, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(sky).drawPaint(android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 0f, 1600f, intArrayOf(0xFF6FA8DC.toInt(), 0xFFF6B26B.toInt(), 0xFF38761D.toInt()), null, android.graphics.Shader.TileMode.CLAMP) })
+        val out = android.graphics.Bitmap.createBitmap(1080, 1080, android.graphics.Bitmap.Config.ARGB_8888)
+        RunCard(app, Store.data.runs.first(), false).draw(android.graphics.Canvas(out), sky, false, true, 1f, androidx.compose.ui.geometry.Offset.Zero)
+        File(app.getExternalFilesDir(null), "card-photo.png").outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun t_treadmill() {
