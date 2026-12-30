@@ -73,13 +73,28 @@ class LogicTest {
         assertEquals(listOf(300, 420, 480, 600, 1320), data.reminders(monday).map { it.at.hour * 60 + it.at.minute })
         assertEquals("2 tasks from your routines today. Anything to add?", data.planText(monday))
         assertEquals("1 task from your routines today. Anything to add?", data.planText(tuesday))
-        assertEquals("Make the bed", data.nextReminder(monday.atTime(5, 0))?.title)
-        assertEquals(tuesday.atTime(5, 0), data.nextReminder(monday.atTime(23, 0))?.at)
+        assertEquals("Make the bed", data.upcoming(monday.atTime(5, 0), 1).firstOrNull()?.title)
+        assertEquals(tuesday.atTime(5, 0), data.upcoming(monday.atTime(23, 0), 1).firstOrNull()?.at)
         val done = data.toggle(data.rows(monday).first(), key)
-        assertEquals("Time for your medicine", done.nextReminder(monday.atTime(5, 0))?.title)
-        assertEquals(2, data.due(monday.atTime(6, 59), monday.atTime(8, 0)).size)
-        assertEquals(1, data.due(monday.atTime(22, 30), tuesday.atTime(5, 0)).size)
-        assertEquals(null, AppData(settings = AppSettings(planReminder = false)).nextReminder(monday.atTime(5, 0)))
+        assertEquals("Time for your medicine", done.upcoming(monday.atTime(5, 0), 1).firstOrNull()?.title)
+        assertEquals(null, AppData(settings = AppSettings(planReminder = false)).upcoming(monday.atTime(5, 0), 1).firstOrNull())
+    }
+
+    /** Early ones move back, even over midnight, and every one is set at once so a late one can't hold up the next. */
+    @Test fun earlyReminders() {
+        val d = AppData(settings = AppSettings(planReminder = false), medicines = listOf(Medicine(id = "M", name = "x", times = listOf(3, 600), nudge = Nudge(5, true))),
+            items = listOf(PlanItem(id = "T", title = "Class", day = "2026-12-28", minutes = 610, remind = true, nudge = Nudge(10))))
+        val day = LocalDate.parse("2026-12-28")
+        val all = d.reminders(day)
+        assertEquals(listOf(day.minusDays(1).atTime(23, 58), day.atTime(9, 55), day.atTime(10, 0)), all.map { it.at })
+        assertEquals(listOf(true, true, false), all.map { it.alarm }); assertEquals("In 10 minutes.", all.last().text)
+        assertEquals(5, d.upcoming(day.minusDays(1).atTime(12, 0), 5).size)
+    }
+
+    /** Tasks from before 0.5 start reminding, but only the ones still to come. */
+    @Test fun oldTasksRemind() {
+        val d = AppData(items = listOf(PlanItem(id = "a", day = "2026-12-01", minutes = 60), PlanItem(id = "b", day = "2026-12-31", minutes = 60), PlanItem(id = "c", day = "2026-12-31"), PlanItem(id = "d", day = "2026-01-01", minutes = 60, routine = "r"))).remindTimed("2026-12-30")
+        assertEquals(listOf("b", "d"), d.items.filter { it.remind }.map { it.id })
     }
 
     @Test fun changingAMedicine() {

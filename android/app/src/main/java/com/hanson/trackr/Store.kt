@@ -28,6 +28,8 @@ object Store {
     /** The page open on You, and a tab to jump to. */
     var youPage by mutableStateOf<YouPage?>(null)
     var goTo by mutableStateOf<Tab?>(null)
+    /** The workout in progress, open over everything. */
+    var training by mutableStateOf(false)
 
     private lateinit var app: Context
     private var loaded = false
@@ -49,7 +51,7 @@ object Store {
         loaded = true
         val file = AtomicFile(file())
         val raw = runCatching { file.readFully().decodeToString() }.getOrNull() ?: return
-        runCatching { json.decodeFromString<AppData>(raw) }.onSuccess { data = it.upToDate(today) }.onFailure {
+        runCatching { json.decodeFromString<AppData>(raw) }.onSuccess { old -> data = old.upToDate(today).let { if ("\"timedRemind\"" in raw) it else it.remindTimed(today) } }.onFailure {
             // Never overwrite data this version can't read. Keep a copy instead.
             File(app.filesDir, "trackr-backup-${System.currentTimeMillis()}.json").writeText(raw)
         }

@@ -106,7 +106,7 @@ fun NumberRow(title: String, value: Int, unit: String = "", change: (Int) -> Uni
 }
 
 @Composable
-private fun SearchBox(prompt: String, text: String, change: (String) -> Unit, submit: () -> Unit = {}) {
+fun SearchBox(prompt: String, text: String, change: (String) -> Unit, submit: () -> Unit = {}) {
     val theme = LocalTheme.current
     Row(Modifier.fillMaxWidth().box(theme.surface, theme.outline, CircleShape).height(46.dp).padding(start = 18.dp, end = if (text.isEmpty()) 18.dp else 4.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

@@ -258,4 +258,74 @@ class TapsTest {
         open("gray-dark-guide"); shot("g-dark"); open("cobalt-dark-guide"); tap(By.text("Nutrition")); Thread.sleep(1200); shot("g-dark-food")
         phone.executeShellCommand("am broadcast -a com.android.systemui.demo -e command exit")
     }
+
+    private fun allow() { for (p in listOf("POST_NOTIFICATIONS", "ACTIVITY_RECOGNITION", "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION")) phone.executeShellCommand("pm grant com.hanson.trackr android.permission.$p") }
+
+    /** Three reminders in a row with the screen off and the phone saving battery, then one that rings. */
+    @Test fun p_reminders() {
+        allow(); open("lemon-light")
+        val manager = app.getSystemService(NotificationManager::class.java)
+        val start = LocalDateTime.now().plusSeconds(40).let { it.hour * 60 + it.minute }
+        fun task(name: String, at: Int, nudge: Nudge?) = PlanItem(title = name, day = Store.today, minutes = at, remind = true, nudge = nudge)
+        tools.runOnMainSync { Store.change { copy(items = listOf(task("First", start + 1, null), task("Early", start + 7, Nudge(5)), task("Ringing", start + 3, Nudge(0, true))), settings = settings.copy(planReminder = false)) } }
+        Thread.sleep(2500); phone.pressHome(); phone.sleep()
+        phone.executeShellCommand("dumpsys battery unplug"); phone.executeShellCommand("dumpsys deviceidle force-idle")
+        fun waitFor(name: String, minute: Int) {
+            for (i in 0 until 240) {
+                val got = manager.activeNotifications.firstOrNull { it.notification.extras.getString("android.title") == name }
+                if (got != null) {
+                    val at = java.time.Instant.ofEpochMilli(got.postTime).atZone(java.time.ZoneId.systemDefault())
+                    val late = at.hour * 3600 + at.minute * 60 + at.second - minute * 60
+                    println("$name came $late s after its minute"); assertTrue("$name was $late s late", late in 0..20)
+                    return
+                }
+                Thread.sleep(1000)
+            }
+            throw AssertionError("$name never came")
+        }
+        waitFor("First", start + 1); waitFor("Early", start + 2); waitFor("Ringing", start + 3)
+        Thread.sleep(2500); shot("alarm")
+        find(By.text("Stop")).click(); Thread.sleep(1500); assertTrue(AlarmService.ringing == null)
+        phone.executeShellCommand("dumpsys deviceidle unforce"); phone.executeShellCommand("dumpsys battery reset"); phone.wakeUp()
+    }
+
+    @Test fun q_reminderChoices() {
+        open("lemon-light"); tap(By.desc("Add")); type("Name", "Stretch"); hideKeyboard(); reach(By.desc("Set a time")).click(); Thread.sleep(700); reach(By.text("Alarm")); shot("nudge")
+        tap(By.text("10 min before")); tap(By.text("Alarm")); Thread.sleep(400); shot("nudge-alarm"); reach(By.text("Add task")).click(); Thread.sleep(1200)
+        val one = Store.data.items.first { it.title == "Stretch" }; assertTrue("$one", one.remind && one.nudge == Nudge(10, true))
+        tap(By.text("You")); tap(By.text("Reminders")); shot("reminders-page")
+    }
+
+    @Test fun r_workouts() {
+        allow(); open("lemon-light"); tap(By.text("Workouts")); Thread.sleep(1200); shot("workouts")
+        tap(By.text("Explore")); Thread.sleep(2500); shot("library"); type("Search exercises", "bench press"); hideKeyboard(); Thread.sleep(1000); shot("library-search")
+        fresh(); phone.findObjects(By.textContains("Bench Press")).first().click(); Thread.sleep(2000); shot("exercise"); tap(By.desc("Close")); Thread.sleep(800); tap(By.desc("Close")); Thread.sleep(900)
+        reach(By.text("Start routine")).click(); Thread.sleep(1800); shot("training")
+        tap(By.desc("Finish set 1")); Thread.sleep(800); tap(By.desc("Weight, set 2")); phone.executeShellCommand("input text 140"); Thread.sleep(700); hideKeyboard(); tap(By.desc("Finish set 2")); Thread.sleep(700); shot("training-done")
+        tap(By.text("Finish")); Thread.sleep(1200); assertTrue(Store.data.workouts.size == 4 && Store.data.workouts.last().exercises.first().sets.any { it.weight == 140.0 })
+        reach(By.text("Records")); shot("workouts-2")
+        phone.swipe(500, 700, 500, 1900, 10); Thread.sleep(600); phone.swipe(500, 700, 500, 1900, 10); Thread.sleep(800); tap(By.text("New routine")); type("Name", "Legs"); hideKeyboard(); reach(By.text("Add exercise")).click(); Thread.sleep(1800)
+        fresh(); phone.findObjects(By.text("Popular")).first(); phone.swipe(500, 1600, 500, 1300, 10); Thread.sleep(500); tap(By.textContains("Squat")); shot("picking"); tap(By.text("Add 1 exercise")); Thread.sleep(1000); shot("routine-form")
+        reach(By.text("Add routine")).click(); Thread.sleep(1200); assertTrue(Store.data.routines.any { it.name == "Legs" && it.exercises.size == 1 })
+    }
+
+    @Test fun s_runs() {
+        allow(); open("lemon-light"); tap(By.text("Workouts")); tap(By.text("Runs")); Thread.sleep(1200); shot("runs")
+        reach(By.textEndsWith("walk")).click(); Thread.sleep(6000); shot("walk"); reach(By.text("Splits")); shot("walk-splits")
+        phone.swipe(1000, 900, 1000, 1900, 10); Thread.sleep(900)
+        find(By.text("Share")).click(); Thread.sleep(9000); shot("share-map"); tap(By.desc("Hide where it starts and ends")); Thread.sleep(7000); shot("share-map-full")
+        tap(By.text("My photo")); tap(By.text("Calories")); shot("share-photo-empty"); tap(By.desc("Close")); Thread.sleep(900); tap(By.desc("Close")); Thread.sleep(900)
+        phone.swipe(500, 700, 500, 1900, 10); Thread.sleep(700); phone.swipe(500, 700, 500, 1900, 10); Thread.sleep(700)
+        tap(By.text("Start run")); Thread.sleep(2500); phone.executeShellCommand("cmd location providers send-extra-command gps noop")
+        Thread.sleep(3000); shot("run-going"); phone.openNotification(); Thread.sleep(1500); shot("run-notification"); phone.pressBack(); Thread.sleep(900)
+        tap(By.text("Pause")); shot("run-paused"); assertTrue(RunEngine.live!!.isPaused); tap(By.text("Resume")); tap(By.text("Finish")); shot("run-ending"); tap(By.text("Finish and save")); Thread.sleep(1500); shot("run-done")
+        assertTrue(RunEngine.live == null && Store.data.runs.size == 5)
+    }
+
+    @Test fun t_treadmill() {
+        allow(); open("gray-dark"); tap(By.text("Workouts")); tap(By.text("Runs")); tap(By.text("Treadmill")); Thread.sleep(500); shot("treadmill-start"); tap(By.text("Start run")); Thread.sleep(2500)
+        tools.runOnMainSync { repeat(400) { RunEngine.stepped(3, 3.0) } }; Thread.sleep(900); shot("treadmill-going"); tap(By.text("Finish")); tap(By.text("Finish and save")); Thread.sleep(1500)
+        type("Treadmill distance", "1.5"); hideKeyboard(); tap(By.text("Use this")); Thread.sleep(900); shot("treadmill-fixed"); find(By.text("1.50 km"))
+        assertTrue(kotlin.math.abs(Store.data.settings.androidStrides.run!! - 1.25) < 0.01)
+    }
 }

@@ -82,9 +82,20 @@ fun rememberNotificationAsk(): () -> Unit {
     return { if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
 }
 
+/** Whether to be reminded, how early, and whether it rings. */
+@Composable
+fun NudgeRows(remind: Boolean, nudge: Nudge?, change: (Boolean, Nudge?) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val now = nudge ?: Nudge()
+    Toggle("Remind me", remind) { change(it, nudge) }
+    if (!remind) return@Column
+    Choices(Nudge.choices.map { it to Nudge.label(it) }, now.before) { change(true, now.copy(before = it)) }
+    Choices(listOf(false to "Notification", true to "Alarm"), now.alarm) { change(true, now.copy(alarm = it)) }
+    Note(if (now.alarm) "Rings with your phone's alarm sound until you stop or snooze it." else "A normal notification.")
+}
+
 // Add
 
-enum class Kind(val icon: String) { Task("today"), Routine("repeat"), Food("apple"), Medicine("pill") }
+enum class Kind(val icon: String) { Task("today"), Routine("repeat"), Food("apple"), Medicine("pill"), Workout("dumbbell") }
 
 @Composable
 fun AddSheet(first: Kind) {
@@ -95,6 +106,7 @@ fun AddSheet(first: Kind) {
             for (item in Kind.entries) {
                 if (item == Kind.Medicine && !Store.data.settings.showMedicine) continue
                 if (item == Kind.Food && !Store.data.settings.showNutrition) continue
+                if (item == Kind.Workout && !Store.data.settings.showWorkouts) continue
                 val on = item == kind
                 Column(
                     Modifier.weight(1f).semantics { selected = on }.tap { kind = item }
@@ -112,6 +124,7 @@ fun AddSheet(first: Kind) {
                 Kind.Routine -> RoutineForm(remember { DayRoutine() })
                 Kind.Food -> FoodPicker(remember { Store.foodDay ?: Store.today }, Meal.at(Store.now.hour))
                 Kind.Medicine -> MedicineForm(remember { Medicine() })
+                Kind.Workout -> WorkoutForm(remember { WorkoutRoutine() })
             }
         }
     }
@@ -123,6 +136,7 @@ fun EditSheet(row: DayRow) {
     when (val from = row.source) {
         is DayRow.Source.Item -> remember { Store.data.items.firstOrNull { it.id == from.id } }?.let { ItemForm(it) }
         is DayRow.Source.Dose -> remember { Store.data.medicines.firstOrNull { it.id == from.id } }?.let { MedicineForm(it) }
+        is DayRow.Source.Workout -> remember { Store.data.routines.firstOrNull { it.id == from.id } }?.let { WorkoutForm(it) }
     }
 }
 
@@ -151,7 +165,7 @@ fun ItemForm(start: PlanItem) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Field("Name", "Finish the lab report", item.title) { item = item.copy(title = it) }
-            if (!exists) KnownRow(item.title) { item = item.copy(title = it.title, note = it.note, minutes = it.minutes, priority = it.priority) }
+            if (!exists) KnownRow(item.title) { item = item.copy(title = it.title, note = it.note, minutes = it.minutes, remind = it.minutes != null, priority = it.priority) }
         }
         Field("Note (optional)", "Bring the textbook", item.note) { item = item.copy(note = it) }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -161,10 +175,10 @@ fun ItemForm(start: PlanItem) {
         RepeatRow(item, new) { a, b -> item = a; new = b }
         if (item.routine == null && new == null) DateRow("Day", item.day) { item = item.copy(day = it) }
         Column {
-            Toggle("Set a time", item.minutes != null) { item = item.copy(minutes = if (it) 9 * 60 else null) }
+            Toggle("Set a time", item.minutes != null) { item = item.copy(minutes = if (it) 9 * 60 else null, remind = it) }
             item.minutes?.let { time ->
                 TimeRow("Time", time) { item = item.copy(minutes = it) }
-                Toggle("Remind me", item.remind) { item = item.copy(remind = it) }
+                NudgeRows(item.remind, item.nudge) { remind, nudge -> item = item.copy(remind = remind, nudge = nudge) }
             }
         }
     }
@@ -235,8 +249,8 @@ fun MedicineForm(start: Medicine, showsList: Boolean = true) {
             }
         }
         Column {
-            Toggle("Remind me", medicine.remind) { medicine = medicine.copy(remind = it) }
-            Note("Some phones hold back reminders to save battery. For medicine that really matters, keep a second reminder somewhere else.")
+            NudgeRows(medicine.remind, medicine.nudge) { remind, nudge -> medicine = medicine.copy(remind = remind, nudge = nudge) }
+            Note("For medicine that really matters, keep a second reminder somewhere else too.", Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -433,7 +447,7 @@ fun RoutineForm(start: DayRoutine) {
             QuickAdd("Add a task", text, { text = it }) { take() }
             Spacer(Modifier.height(2.dp))
             KnownRow(text, list.map { it.title }) {
-                list = list + PlanItem(title = it.title, note = it.note, day = Store.today, minutes = it.minutes, priority = it.priority); text = ""
+                list = list + PlanItem(title = it.title, note = it.note, day = Store.today, minutes = it.minutes, remind = it.minutes != null, priority = it.priority); text = ""
             }
         }
     }
@@ -449,9 +463,14 @@ private fun RoutineLine(task: PlanItem, change: (PlanItem) -> Unit, remove: () -
             IconButton("dots", "Options for ${task.title}", 20.dp) { open = true }
             DropdownMenu(open, { open = false }) {
                 @Composable fun item(text: String, action: () -> Unit) = DropdownMenuItem({ T(text) }, { open = false; action() })
-                if (task.minutes == null) item("Set a time") { change(task.copy(minutes = 9 * 60)) }
+                if (task.minutes == null) item("Set a time") { change(task.copy(minutes = 9 * 60, remind = true)) }
                 else {
                     item(if (task.remind) "Stop reminding me" else "Remind me") { change(task.copy(remind = !task.remind)) }
+                    if (task.remind) {
+                        val now = task.nudge ?: Nudge()
+                        for (before in Nudge.choices) if (before != now.before) item("Remind me ${Nudge.label(before).replaceFirstChar { it.lowercase() }}") { change(task.copy(nudge = now.copy(before = before))) }
+                        item(if (now.alarm) "Use a notification" else "Use a ringing alarm") { change(task.copy(nudge = now.copy(alarm = !now.alarm))) }
+                    }
                     item("Remove the time") { change(task.copy(minutes = null, remind = false)) }
                 }
                 if (task.priority != 3) item("High priority") { change(task.copy(priority = 3)) }

@@ -2,6 +2,26 @@ package com.hanson.trackr
 
 /** Sample data for the tests and pictures. The app you install never shows it. */
 object Demo {
+    /** A loop around Quidi Vidi Lake. */
+    val route: List<RoutePoint> by lazy {
+        (0..220).map { i ->
+            val a = i / 220.0 * 2 * Math.PI; val wobble = 1 + 0.06 * Math.sin(a * 5) + 0.03 * Math.cos(a * 11)
+            val x = 0.0098 * Math.cos(a) * wobble; val y = 0.0016 * Math.sin(a) * wobble
+            RoutePoint(47.5788 + y + x * 0.36, -52.6925 + x, 1)
+        }
+    }
+    private fun run(back: Int, kind: RunKind, km: Double, pace: Double, treadmill: Boolean = false): RunLog {
+        val seconds = km * pace; val start = Moment.now() - back * 86400.0
+        return RunLog("demo-$back", kind, start, start + seconds, seconds, km * 1000, (km * if (kind == RunKind.Run) 980 else 1340).toInt(), Runs.calories(km * 1000, seconds, 74.0), treadmill,
+            (1..(km * 10).toInt()).map { it * pace / 10 * (1 + 0.05 * Math.sin(it / 6.0)) }, if (treadmill) 3250.0 else null)
+    }
+    private val push = WorkoutRoutine(name = "Full Body", exercises = listOf("Chest Press (Machine)", "Seated Shoulder Press (Machine)", "Preacher Curl (Machine)", "Leg Press (Machine)").map { Exercise(name = it, sets = 2, rest = 0) })
+    private fun workout(back: Int, minutes: Int): WorkoutLog {
+        val start = Moment.now() - back * 86400.0
+        fun sets(weight: Double) = listOf(SetLog(weight = weight, reps = 12, done = true), SetLog(weight = weight, reps = 8, done = true))
+        return WorkoutLog(routineID = push.id, name = "Full Body", start = start, end = start + minutes * 60, exercises = listOf(ExerciseLog(name = "Chest Press (Machine)", sets = sets(130.0)), ExerciseLog(name = "Seated Shoulder Press (Machine)", sets = sets(80.0))))
+    }
+
     /** "plain-dark", "lemon-light", or "ember-phone" to follow the phone. */
     fun data(look: String): AppData {
         val today = Store.today
@@ -30,6 +50,9 @@ object Demo {
                 FoodEntry(day = today, name = "Yogurt", kind = FoodKind.Snack, calories = 385, protein = 40, carbs = 30, fat = 12, meal = Meal.Breakfast),
                 FoodEntry(day = today, name = "Apple", kind = FoodKind.Fruit, calories = 95, carbs = 25, meal = Meal.Snacks),
             ),
+            routines = listOf(push, WorkoutRoutine(name = "Pull day", exercises = listOf("Chest Supported Row (Machine)", "Lat Pulldown (Cable)", "Seated Row (Cable)").map { Exercise(name = it) })),
+            workouts = listOf(workout(6, 52), workout(4, 48), workout(2, 61)),
+            runs = listOf(run(1, RunKind.Walk, 6.87, 739.0), run(2, RunKind.Run, 5.02, 348.0), run(4, RunKind.Run, 3.4, 372.0, true), run(6, RunKind.Walk, 4.1, 702.0)),
             settings = AppSettings(name = "Sam", theme = ThemeID.entries.first { it.name.equals(name, true) }, welcomed = true)
                 .with(Shade.entries.first { it.name.equals(shade, true) }),
         )

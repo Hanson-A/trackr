@@ -36,7 +36,17 @@ data class PlanItem(
     val priority: Int? = null,
     /** The routine that repeats it. Null means it's just for its day. */
     val routine: String? = null,
+    val nudge: Nudge? = null,
 )
+
+/** How a reminder comes: how early, and whether it rings like an alarm. None means a notification at the time. */
+@Serializable
+data class Nudge(val before: Int = 0, val alarm: Boolean = false) {
+    companion object {
+        val choices = listOf(0, 5, 10)
+        fun label(before: Int) = if (before == 0) "At the time" else "$before min before"
+    }
+}
 
 /** A task added before, so it can go on another day without typing it again. */
 @Serializable
@@ -63,6 +73,7 @@ data class Medicine(
     val dose: String = "",
     val times: List<Int> = listOf(8 * 60),
     val remind: Boolean = true,
+    val nudge: Nudge? = null,
 )
 
 @Serializable
@@ -83,6 +94,12 @@ data class AppSettings(
     val showNutrition: Boolean = true,
     val showMedicine: Boolean = true,
     val showWater: Boolean = true,
+    val showWorkouts: Boolean = true,
+    val restSeconds: Int = 90,
+    /** Runs and walks in miles instead of kilometres. */
+    val miles: Boolean = false,
+    /** Learned for this phone's step counter. The iPhone app counts differently, so it keeps its own. */
+    val androidStrides: Strides = Strides(),
     /** Millilitres a day, shared out over eight drops. */
     val waterMl: Int = 2000,
     val calorieGoal: Int = 2200,
@@ -96,6 +113,8 @@ data class AppSettings(
     val planAt: Int = 5 * 60,
     /** Whether the welcome screen has been filled in. */
     val welcomed: Boolean = false,
+    /** Tasks with a time remind you by themselves. Missing in files from before 0.5. */
+    val timedRemind: Boolean = true,
 ) {
     val shade: Shade get() = if (matchPhone) Shade.Phone else if (dark) Shade.Dark else Shade.Light
     fun with(shade: Shade) =
@@ -121,6 +140,11 @@ data class AppData(
     /** day -> each amount of water */
     val waterLog: Map<String, List<Sip>> = emptyMap(),
     val foodPlans: List<FoodPlan> = emptyList(),
+    val routines: List<WorkoutRoutine> = emptyList(),
+    val folders: List<String> = emptyList(),
+    val workouts: List<WorkoutLog> = emptyList(),
+    val activeWorkout: WorkoutLog? = null,
+    val runs: List<RunLog> = emptyList(),
     /** food -> the icon you chose for it */
     val foodIcons: Map<String, String> = emptyMap(),
     /** day -> full drops, out of eight. From before 0.4, and empty once moved over. */
@@ -165,6 +189,7 @@ data class DayRow(
     sealed interface Source {
         data class Item(val id: String) : Source
         data class Dose(val id: String) : Source
+        data class Workout(val id: String) : Source
     }
     val isDone: Boolean get() = doneAt != null
 }
@@ -231,6 +256,11 @@ fun AppData.rows(date: LocalDate): List<DayRow> {
             later[item.id] ?: item.minutes, ticks[item.id], item.priority ?: 0, routine?.name,
         )
     }
+    if (settings.showWorkouts) for (routine in routines) if (Day.weekday(date) in routine.weekdays) {
+        val count = routine.exercises.size
+        out += DayRow(routine.id, DayRow.Source.Workout(routine.id), routine.name, if (count == 1) "1 exercise" else "$count exercises", "dumbbell",
+            later[routine.id] ?: routine.minutes, ticks[routine.id])
+    }
     if (settings.showMedicine) out += doses(date).map { it.copy(minutes = later[it.id] ?: it.minutes) }
     return out.sortedWith(byTime)
 }
@@ -282,7 +312,7 @@ fun AppData.plan(title: String, today: String): AppData {
     if (name.isEmpty()) return this
     // Typed the same as before: it keeps the time, note and priority it had.
     val old = knownTasks.firstOrNull { it.key == KnownTask.key(name) }
-    val item = PlanItem(title = name, note = old?.note ?: "", day = today, minutes = old?.minutes, priority = old?.priority)
+    val item = PlanItem(title = name, note = old?.note ?: "", day = today, minutes = old?.minutes, remind = old?.minutes != null, priority = old?.priority)
     return copy(items = items + item).remember(item)
 }
 
@@ -326,6 +356,12 @@ fun AppData.water(day: String): Double = waterLog[day].orEmpty().sumOf { it.ml }
 fun AppData.drink(ml: Double, day: String, at: Double?) = copy(waterLog = waterLog + (day to waterLog[day].orEmpty() + Sip(ml = ml, at = at)))
 fun AppData.unDrink(id: String, day: String) = copy(waterLog = waterLog + (day to waterLog[day].orEmpty().filter { it.id != id }))
 
+/** Before 0.5 a time alone didn't remind you, which nobody expected. This turns it on once, for what's still to come. */
+fun AppData.remindTimed(today: String) = copy(
+    items = items.map { if (it.minutes != null && (it.routine != null || it.day >= today)) it.copy(remind = true) else it },
+    settings = settings.copy(timedRemind = true),
+)
+
 /** Brings files from older versions up to date. */
 fun AppData.upToDate(today: String): AppData {
     if (water.isEmpty()) return this
@@ -337,40 +373,41 @@ fun AppData.upToDate(today: String): AppData {
 
 // Reminders
 
-data class Reminder(val at: LocalDateTime, val id: String, val title: String, val text: String)
+data class Reminder(val at: LocalDateTime, val id: String, val title: String, val text: String, val alarm: Boolean = false)
 
 fun AppData.planText(date: LocalDate): String {
     val count = items.count { item -> routineOf(item)?.weekdays?.contains(Day.weekday(date)) == true }
     return if (count == 0) "What do you want to get done today?" else "${tasks(count)} from your routines today. Anything to add?"
 }
 
-/** Every reminder on one day that isn't about something already done. */
+/** Every reminder on one day that isn't about something already done. One that comes early can fall on the day before. */
 fun AppData.reminders(date: LocalDate): List<Reminder> {
     val key = Day.key(date)
-    fun at(minutes: Int) = date.atTime(minutes / 60, minutes % 60)
+    fun make(minutes: Int, id: String, title: String, text: String, nudge: Nudge?): Reminder {
+        val before = nudge?.before ?: 0
+        return Reminder(date.atTime(minutes / 60, minutes % 60).minusMinutes(before.toLong()), id, title,
+            if (before == 0) text else "In $before minutes. $text".trim(), nudge?.alarm == true)
+    }
     val out = mutableListOf<Reminder>()
-    if (settings.planReminder) out += Reminder(at(settings.planAt), "plan-$key", "Plan your day", planText(date))
+    if (settings.planReminder) out += make(settings.planAt, "plan-$key", "Plan your day", planText(date), null)
     for (row in rows(date)) {
         val minutes = row.minutes ?: continue
         if (row.isDone) continue
         when (val from = row.source) {
-            is DayRow.Source.Dose -> if (medicines.any { it.id == from.id && it.remind }) {
-                // The medicine's name stays off the lock screen on purpose.
-                out += Reminder(at(minutes), "med-$key-${row.id}", "Time for your medicine", "Open Trackr to tick it off.")
+            // The medicine's name stays off the lock screen on purpose.
+            is DayRow.Source.Dose -> medicines.firstOrNull { it.id == from.id && it.remind }?.let {
+                out += make(minutes, "med-$key-${row.id}", "Time for your medicine", "Open Trackr to tick it off.", it.nudge)
             }
-            is DayRow.Source.Item -> if (items.any { it.id == from.id && it.remind }) {
-                out += Reminder(at(minutes), "item-$key-${row.id}", row.title, row.note)
-            }
+            is DayRow.Source.Item -> items.firstOrNull { it.id == from.id && it.remind }?.let { out += make(minutes, "item-$key-${row.id}", row.title, row.note, it.nudge) }
+            is DayRow.Source.Workout -> {}
         }
     }
     return out.sortedBy { it.at }
 }
 
-fun AppData.nextReminder(after: LocalDateTime): Reminder? =
-    (0L..8L).firstNotNullOfOrNull { day -> reminders(after.toLocalDate().plusDays(day)).firstOrNull { it.at > after } }
+fun AppData.reminders(from: LocalDate, to: LocalDate): List<Reminder> =
+    generateSequence(from) { it.plusDays(1) }.takeWhile { it <= to }.flatMap { reminders(it) }.toList()
 
-/** What came due between two moments, for when the phone was off or late. */
-fun AppData.due(after: LocalDateTime, until: LocalDateTime): List<Reminder> {
-    val days = generateSequence(after.toLocalDate()) { it.plusDays(1) }.takeWhile { it <= until.toLocalDate() }
-    return days.flatMap { reminders(it) }.filter { it.at > after && it.at <= until }.toList()
-}
+/** The next ones after a moment, over the coming week. */
+fun AppData.upcoming(after: LocalDateTime, limit: Int): List<Reminder> =
+    reminders(after.toLocalDate(), after.toLocalDate().plusDays(8)).filter { it.at > after }.sortedBy { it.at }.take(limit)

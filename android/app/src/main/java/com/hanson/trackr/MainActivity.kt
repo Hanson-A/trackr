@@ -47,9 +47,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); follow(intent) }
 
-    private fun follow(intent: Intent) { if (intent.getStringExtra("open") == "plan") Store.planning = true }
+    private fun follow(intent: Intent) {
+        when (intent.getStringExtra("open")) {
+            "plan" -> Store.planning = true
+            "workout" -> { Store.goTo = Tab.Workouts; Store.training = Store.data.activeWorkout != null }
+            "run" -> { Store.goTo = Tab.Workouts; RunEngine.showing = RunEngine.live != null }
+        }
+    }
 
-    override fun onResume() { super.onResume(); Store.now = LocalDateTime.now() }
+    override fun onResume() { super.onResume(); Store.now = LocalDateTime.now(); Reminders.refresh(this) }
 
     @Composable
     private fun Root() {
@@ -72,13 +78,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Tab(val icon: String) { Today("today"), Health("pill"), You("you") }
+enum class Tab(val icon: String) { Today("today"), Health("pill"), Workouts("dumbbell"), You("you") }
 
 @Composable
 private fun Tabs() {
     val theme = LocalTheme.current
     val settings = Store.data.settings
-    val tabs = Tab.entries.filter { it != Tab.Health || settings.showNutrition || settings.showMedicine || settings.showWater }
+    val tabs = Tab.entries.filter { (it != Tab.Health || settings.showNutrition || settings.showMedicine || settings.showWater) && (it != Tab.Workouts || settings.showWorkouts) }
     var picked by remember { mutableStateOf(Tab.Today) }
     val tab = if (picked in tabs) picked else Tab.Today
     var adding by remember { mutableStateOf(false) }
@@ -92,12 +98,15 @@ private fun Tabs() {
             when (it) {
                 Tab.Today -> TodayScreen()
                 Tab.Health -> if (settings.showNutrition) NutritionScreen() else HealthScreen()
+                Tab.Workouts -> WorkoutsScreen()
                 Tab.You -> YouScreen()
             }
         }
         BottomBar(tab, tabs, haze, Modifier.align(Alignment.BottomCenter), { picked = it }) { adding = true }
+        FullScreen(Store.training && Store.data.activeWorkout != null, { Store.training = false }) { ActiveWorkoutScreen() }
+        FullScreen(RunEngine.showing, { RunEngine.close() }) { RunScreen() }
     }
-    if (adding) Sheet({ adding = false }) { AddSheet(if (tab != Tab.Health) Kind.Task else if (settings.showNutrition) Kind.Food else if (settings.showMedicine) Kind.Medicine else Kind.Task) }
+    if (adding) Sheet({ adding = false }) { AddSheet(if (tab == Tab.Workouts) Kind.Workout else if (tab != Tab.Health) Kind.Task else if (settings.showNutrition) Kind.Food else if (settings.showMedicine) Kind.Medicine else Kind.Task) }
     if (Store.planning) Sheet({ Store.planning = false }) { PlanSheet() }
 }
 

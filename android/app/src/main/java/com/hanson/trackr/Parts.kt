@@ -87,6 +87,10 @@ fun Icon(name: String, size: Dp = 24.dp, color: Color = LocalContentColor.curren
         "bottle" -> R.drawable.icon_bottle; "watermelon" -> R.drawable.icon_watermelon; "banana" -> R.drawable.icon_banana; "grape" -> R.drawable.icon_grape; "cherry" -> R.drawable.icon_cherry
         "orange" -> R.drawable.icon_orange; "avocado" -> R.drawable.icon_avocado; "carrot" -> R.drawable.icon_carrot; "broccoli" -> R.drawable.icon_broccoli; "corn" -> R.drawable.icon_corn
         "nut" -> R.drawable.icon_nut
+        "dumbbell" -> R.drawable.icon_dumbbell; "folder-add" -> R.drawable.icon_folder_add; "clipboard" -> R.drawable.icon_clipboard; "timer" -> R.drawable.icon_timer
+        "note" -> R.drawable.icon_note; "play" -> R.drawable.icon_play; "pause" -> R.drawable.icon_pause; "trend" -> R.drawable.icon_trend; "fire" -> R.drawable.icon_fire
+        "run" -> R.drawable.icon_run; "walk" -> R.drawable.icon_walk; "treadmill" -> R.drawable.icon_treadmill; "route" -> R.drawable.icon_route
+        "gauge" -> R.drawable.icon_gauge; "photo" -> R.drawable.icon_photo; "alarm" -> R.drawable.icon_alarm
         "chips" -> R.drawable.icon_chips; "apple" -> R.drawable.icon_apple; "soda" -> R.drawable.icon_soda
         else -> error("no icon called $name")
     }

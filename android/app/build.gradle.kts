@@ -12,10 +12,13 @@ android {
         applicationId = "com.hanson.trackr"
         minSdk = 29
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // The exercise pictures are shared with the iPhone app.
+    sourceSets["main"].assets.srcDir("../../Trackr/Exercises")
+    buildTypes { release { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     lint { checkReleaseBuilds = false }
@@ -40,6 +43,8 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:1.6.10")
     // Google's barcode scanner screen. It needs no camera permission.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // The map under a run. The tiles come from OpenFreeMap, which needs no account.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.5.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
