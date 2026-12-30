@@ -1,0 +1,80 @@
+12-30 13:20:37.653  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264a/lottie.json
+12-30 13:20:37.653  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264a/lottie.json)
+12-30 13:20:37.860  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264b/lottie.json
+12-30 13:20:37.860  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264b/lottie.json)
+12-30 13:20:37.861  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264c/lottie.json
+12-30 13:20:37.861  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264c/lottie.json)
+12-30 13:20:37.869  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264d/lottie.json
+12-30 13:20:37.870  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264d/lottie.json)
+12-30 13:20:37.872  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264e/lottie.json
+12-30 13:20:37.872  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264e/lottie.json)
+12-30 13:20:38.082  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2650/lottie.json
+12-30 13:20:38.082  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2650/lottie.json)
+12-30 13:20:38.082  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/264f/lottie.json
+12-30 13:20:38.082  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/264f/lottie.json)
+12-30 13:20:38.093  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2651/lottie.json
+12-30 13:20:38.093  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2651/lottie.json)
+12-30 13:20:38.096  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2652/lottie.json
+12-30 13:20:38.096  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2652/lottie.json)
+12-30 13:20:38.106  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2653/lottie.json
+12-30 13:20:38.106  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2653/lottie.json)
+12-30 13:20:38.109  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/26ce/lottie.json
+12-30 13:20:38.109  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/26ce/lottie.json)
+12-30 13:20:38.319  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2757/lottie.json
+12-30 13:20:38.319  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2757/lottie.json)
+12-30 13:20:38.320  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2753/lottie.json
+12-30 13:20:38.320  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2753/lottie.json)
+12-30 13:20:38.326  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2049_fe0f/lottie.json
+12-30 13:20:38.326  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2049_fe0f/lottie.json)
+12-30 13:20:38.332  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/203c_fe0f/lottie.json
+12-30 13:20:38.332  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/203c_fe0f/lottie.json)
+12-30 13:20:38.337  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/274c/lottie.json
+12-30 13:20:38.337  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/274c/lottie.json)
+12-30 13:20:38.342  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f198/lottie.json
+12-30 13:20:38.342  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f198/lottie.json)
+12-30 13:20:38.344  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4f4/lottie.json
+12-30 13:20:38.344  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f4f4/lottie.json)
+12-30 13:20:38.351  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2705/lottie.json
+12-30 13:20:38.351  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2705/lottie.json)
+12-30 13:20:38.352  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f195/lottie.json
+12-30 13:20:38.352  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f195/lottie.json)
+12-30 13:20:38.360  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f193/lottie.json
+12-30 13:20:38.360  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f193/lottie.json)
+12-30 13:20:38.360  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f199/lottie.json
+12-30 13:20:38.360  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f199/lottie.json)
+12-30 13:20:38.373  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f192/lottie.json
+12-30 13:20:38.373  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f192/lottie.json)
+12-30 13:20:38.375  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6ae/lottie.json
+12-30 13:20:38.375  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6ae/lottie.json)
+12-30 13:20:38.381  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3b6/lottie.json
+12-30 13:20:38.381  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3b6/lottie.json)
+12-30 13:20:38.384  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/2795/lottie.json
+12-30 13:20:38.384  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/2795/lottie.json)
+12-30 13:20:38.596  4969  4990 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3c1/lottie.json
+12-30 13:20:38.596  4969  4990 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3c1/lottie.json)
+12-30 13:20:38.597  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6a9/lottie.json
+12-30 13:20:38.597  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f6a9/lottie.json)
+12-30 13:20:38.815  4969  5003 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3f4/lottie.json
+12-30 13:20:38.815  4969  5003 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3f4/lottie.json)
+12-30 13:20:38.823  4969  4993 D dasx    : Starting download: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3f3_fe0f/lottie.json
+12-30 13:20:38.823  4969  4993 V dasx    : Is http uri, downloading (uri: https://fonts.gstatic.com/s/e/notoemoji/16.0/1f3f3_fe0f/lottie.json)
+12-30 13:23:06.994   560   577 I AppsFilter: interaction: PackageSetting{5fdb9e0 com.hanson.trackr/10209} -> PackageSetting{d7a4670 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-30 13:23:07.099   560   577 I AppsFilter: interaction: PackageSetting{5fdb9e0 com.hanson.trackr/10209} -> PackageSetting{d7a4670 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-30 13:23:07.115   560   577 I AppsFilter: interaction: PackageSetting{5fdb9e0 com.hanson.trackr/10209} -> PackageSetting{d7a4670 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-30 13:23:08.256   560   577 I AppsFilter: interaction: PackageSetting{5fdb9e0 com.hanson.trackr/10209} -> PackageSetting{d7a4670 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-30 13:23:13.489  1236  1247 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-30 13:23:13.490  1236  1247 I FontLog : Query [emojicompat-emoji-font] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-30 13:23:13.491  1236  1247 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-30 13:23:13.493  1236  1978 I FontLog : Pulling font file for id = 16, cache size = 5 [CONTEXT service_id=132 ]
+12-30 13:23:13.505  1236  1978 I FontLog : Pulling font file for id = 16, cache size = 5 [CONTEXT service_id=132 ]
+12-30 13:23:22.428  1370  1370 W Keyboard: Keyboard.getKeyboardViewHelper():574 null helper is returned: keyboardDef=kuo{processedConditions={enable_more_candidates_view_for_multilingual=false, enable_secondary_symbols=false, variant=qwerty, language=en-US, device=phone, expressions=normal, keyboard_mode=normal, show_secondary_digits=true, enable_preemptive_decode=true, rtl_layout=false}, globalConditions={global_theme_key=theme_border_stylesheet_noshadow_gsans_pillkey_silkpopup_hover_light_phone_bottom4dp_navredesign, global_locale=en_US, global_density_dpi=420, global_orientation=1}, className=.latin.keyboard.LatinPrimeKeyboard, resourceIds=[#0x7f170663, #0x7f1708e0], initialStates=0, keyboardViewDefs=[kvb{direction=null, id=#0x7f0b014d, isScalable=true, layoutId=#0x7f0e039d, type=BODY, touchable=true, defaultShow=true}, kvb{direction=null, id=#0x7f0b014d, isScalable=false, layoutId=#0x7f0e01aa, type=FLOATING_CANDIDATES, touchable=false, defaultShow=false}, kvb{direction=LOCALE, id=#0x7f0b014d, isScalable=false, layoutId=#0x7f0e0591, type=HEADER, touchable=true, defaultShow=true}], persistentStates=0, persistentStatesPrefKey=null, popupBubbleLayoutId=#0x7f0e068d, recentKeyLayoutId=0, recentKeyPopupLayoutId=0, recentKeyType=null, rememberRecentKey=NONE, sessionStates=17592186044419}, type=WIDGET, helpersCreated=[kib@6f6292, kib@e61a463, kib@73b5860, null], context.getResources().getConfiguration(): {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.47 fontWeightAdjustment=0}
+12-30 13:24:08.343   560  2707 I AppsFilter: interaction: PackageSetting{5fdb9e0 com.hanson.trackr/10209} -> PackageSetting{d7a4670 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-30 13:24:08.373   560   577 I AppsFilter: interaction: PackageSetting{5fdb9e0 com.hanson.trackr/10209} -> PackageSetting{d7a4670 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-30 13:24:08.381   560   577 I AppsFilter: interaction: PackageSetting{5fdb9e0 com.hanson.trackr/10209} -> PackageSetting{d7a4670 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-30 13:24:08.518   560   577 I AppsFilter: interaction: PackageSetting{5fdb9e0 com.hanson.trackr/10209} -> PackageSetting{d7a4670 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-30 13:24:12.570  1236  2442 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-30 13:24:12.570  1236  2442 I FontLog : Query [emojicompat-emoji-font] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-30 13:24:12.572  1236  2442 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-30 13:24:12.585  1236  2442 I FontLog : Pulling font file for id = 17, cache size = 6 [CONTEXT service_id=132 ]
+12-30 13:24:12.596  1236  2442 I FontLog : Pulling font file for id = 17, cache size = 6 [CONTEXT service_id=132 ]
+12-30 13:24:21.777  1370  1370 W Keyboard: Keyboard.getKeyboardViewHelper():574 null helper is returned: keyboardDef=kuo{processedConditions={enable_more_candidates_view_for_multilingual=false, enable_secondary_symbols=false, variant=qwerty, language=en-US, device=phone, expressions=normal, keyboard_mode=normal, show_secondary_digits=true, enable_preemptive_decode=true, rtl_layout=false}, globalConditions={global_theme_key=theme_border_stylesheet_noshadow_gsans_pillkey_silkpopup_hover_light_phone_bottom4dp_navredesign, global_locale=en_US, global_density_dpi=420, global_orientation=1}, className=.latin.keyboard.LatinPrimeKeyboard, resourceIds=[#0x7f170663, #0x7f1708e0], initialStates=0, keyboardViewDefs=[kvb{direction=null, id=#0x7f0b014d, isScalable=true, layoutId=#0x7f0e039d, type=BODY, touchable=true, defaultShow=true}, kvb{direction=null, id=#0x7f0b014d, isScalable=false, layoutId=#0x7f0e01aa, type=FLOATING_CANDIDATES, touchable=false, defaultShow=false}, kvb{direction=LOCALE, id=#0x7f0b014d, isScalable=false, layoutId=#0x7f0e0591, type=HEADER, touchable=true, defaultShow=true}], persistentStates=0, persistentStatesPrefKey=null, popupBubbleLayoutId=#0x7f0e068d, recentKeyLayoutId=0, recentKeyPopupLayoutId=0, recentKeyType=null, rememberRecentKey=NONE, sessionStates=17592186044419}, type=WIDGET, helpersCreated=[kib@6f6292, kib@e61a463, kib@73b5860, null], context.getResources().getConfiguration(): {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.47 fontWeightAdjustment=0}

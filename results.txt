@@ -1,0 +1,31 @@
+13:09:00 waiting for the emulator
+13:09:46 booted
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+13:10:10 == k_online
+com.hanson.trackr.TapsTest:.
+OK (1 test)
+13:13:30 == o_repeatAndIcons
+com.hanson.trackr.TapsTest:.
+OK (1 test)
+13:16:02 == h_food
+com.hanson.trackr.TapsTest:.
+OK (1 test)
+13:19:19 == p_reminders
+com.hanson.trackr.TapsTest:.
+OK (1 test)
+13:23:06 == q_reminderChoices
+com.hanson.trackr.TapsTest:.
+OK (1 test)
+13:24:07 == c_newTask
+com.hanson.trackr.TapsTest:.
+OK (1 test)
+Starting: Intent { cmp=com.hanson.trackr/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.hanson.trackr/.MainActivity
+TotalTime: 2858
+WaitTime: 2863
+Complete
