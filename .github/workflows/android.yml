@@ -47,6 +47,14 @@ jobs:
           for t in ${ONLY:-a_looks b_tasksAndRoutines c_newTask d_medicineAndWater e_welcome f_reminders g_splashPlaysOnce h_food i_plan j_mealsAndGoals k_online m_medicine n_goalsAndYou o_repeatAndIcons p_reminders q_reminderChoices r_workouts s_runs t_treadmill}; do
             say "== $t"
             timeout 260 adb shell am instrument -w -e class com.hanson.trackr.TapsTest#$t com.hanson.trackr.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | grep -vE "^$|^Time" | head -14 | tee -a out/results.txt || say "$t took too long"
+            if ! tail -3 out/results.txt | grep -qE "^OK|FAILURES"; then
+              mkdir -p out/stuck; timeout 20 adb exec-out screencap -p > out/stuck/$t.png || true
+              timeout 20 adb root || true; sleep 3; timeout 20 adb wait-for-device
+              P=$(adb shell pidof com.hanson.trackr | tr -d '\r'); adb shell top -b -n1 -m 12 > out/stuck/$t-top.txt || true
+              timeout 40 adb shell debuggerd -j $P > out/stuck/$t.txt 2>&1 || true
+              timeout 40 adb logcat -d -t 400 > out/stuck/$t-log.txt || true
+              adb shell am force-stop com.hanson.trackr
+            fi
           done
           timeout 120 adb pull /sdcard/Android/data/com.hanson.trackr/files out/shots || true
           timeout 40 adb logcat -d | grep -iE "mbgl|maplibre|glyph|font" | tail -80 > out/map.txt || true
