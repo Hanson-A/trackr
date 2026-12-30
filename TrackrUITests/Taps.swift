@@ -936,9 +936,17 @@ final class Taps: XCTestCase {
         app.buttons["Close, keeps it going"].firstMatch.tap(); sleep(2)
         shot("run-card")
         app.buttons["Open"].firstMatch.tap(); sleep(2)
+        shot("run-reopened")
         app.buttons["Resume"].firstMatch.tap(); sleep(4)
-        XCUIDevice.shared.press(.home); sleep(2)
+        shot("run-resumed")
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.exists, "it should be going again")
+        XCUIDevice.shared.press(.home); sleep(5)
         shot("run-island")
+        XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(1)
+        XCUIDevice.shared.press(.home); sleep(3)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 2) { allow.tap(); sleep(1) }
+        shot("run-lock")
         app.activate(); sleep(2)
         app.buttons["Finish"].firstMatch.tap(); sleep(1)
         app.buttons["Finish and save"].firstMatch.tap(); sleep(4)
@@ -985,8 +993,12 @@ final class Taps: XCTestCase {
         sleep(5)
         shot("share-photo")
         let send = app.buttons["Share picture"].firstMatch
-        look(for: send); send.tap(); sleep(5)
+        look(for: send); send.tap()
+        let sheet = app.otherElements["ActivityListView"].firstMatch
+        let up = sheet.waitForExistence(timeout: 20)
+        sleep(3)
         shot("share-sheet")
+        XCTAssertTrue(up, "Apple's share sheet should open")
     }
 
     /// Sets a task to Alarm, leaves the app, and waits for it to ring.
@@ -996,6 +1008,7 @@ final class Taps: XCTestCase {
         look(for: task); task.tap(); sleep(2)
         shot("alarm-task")
         let remind = app.switches["Remind me"].firstMatch
+        XCTAssertTrue(remind.waitForExistence(timeout: 5))
         look(for: remind); if remind.value as? String != "1" { remind.tap() }
         sleep(1)
         let alarm = app.buttons["Alarm"].firstMatch
@@ -1008,9 +1021,9 @@ final class Taps: XCTestCase {
         look(for: save); save.tap(); sleep(3)
         XCUIDevice.shared.press(.home)
         var rang = false
-        for _ in 0..<50 where !rang {
+        for _ in 0..<75 where !rang {
             sleep(4)
-            rang = board.staticTexts["Leave for class"].exists || board.buttons["Snooze"].exists || board.buttons["Stop"].exists
+            rang = board.buttons["Snooze"].exists || board.buttons["Stop"].exists
         }
         shot("alarm-ringing")
         XCTAssertTrue(rang, "the alarm should ring")

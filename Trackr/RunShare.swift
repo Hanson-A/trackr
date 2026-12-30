@@ -30,6 +30,7 @@ struct RunCard: View {
             if isMap, let picture {
                 // Apple's name stays readable on their map.
                 Image(uiImage: picture).resizable().frame(width: Self.side, height: Self.side)
+                    .saturation(0).brightness(0.1)
                     .mask(alignment: .bottomLeading) { RoundedRectangle(cornerRadius: 5).frame(width: 66, height: 22).padding(.leading, 5).padding(.bottom, 5) }
             }
             VStack {
@@ -112,7 +113,6 @@ struct RunShare: View {
     @State private var zoomed: CGFloat = 1
     @State private var shift = CGSize.zero
     @State private var shifted = CGSize.zero
-    @State private var sending: UIImage?
 
     init(log: RunLog, points: [RoutePoint]) {
         self.log = log
@@ -147,7 +147,7 @@ struct RunShare: View {
                         }
                     }
                     if style == .map ? map != nil : photo != nil {
-                        Button { sending = render() } label: { Label { Text("Share picture") } icon: { Icon("share", size: 20) } }
+                        Button { if let picture = render() { Sender.show(picture) } } label: { Label { Text("Share picture") } icon: { Icon("share", size: 20) } }
                             .buttonStyle(FlatButton())
                     }
                 }
@@ -167,9 +167,6 @@ struct RunShare: View {
                 }
                 chosen = nil
             }
-        }
-        .sheet(isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } })) {
-            if let sending { Sender(items: [sending]).presentationDetents([.medium, .large]).ignoresSafeArea() }
         }
     }
 
@@ -257,9 +254,14 @@ struct RunShare: View {
     }
 }
 
-/// Apple's own share sheet.
-private struct Sender: UIViewControllerRepresentable {
-    var items: [Any]
-    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+/// Apple's own share sheet, on top of whatever is open.
+@MainActor private enum Sender {
+    static func show(_ picture: UIImage) {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard var top = windows.first?.rootViewController else { return }
+        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        let sheet = UIActivityViewController(activityItems: [picture], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = top.view
+        top.present(sheet, animated: true)
+    }
 }

@@ -43,6 +43,7 @@ jobs:
           PICK=(); for t in $ONLY; do PICK+=("-only-testing:TrackrUITests/Taps/$t"); done
           xcodebuild test-without-building "${PICK[@]}" -project Trackr.xcodeproj -scheme Taps -derivedDataPath build \
             -destination "id=$ID" -resultBundlePath taps.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|SUCCEEDED|FAILED" || true
+          xcrun simctl spawn "$ID" log show --last 40m --predicate 'subsystem == "com.hanson.trackr"' --style compact | tail -60 > shots/log.txt || true
           xcrun xcresulttool export attachments --path taps.xcresult --output-path raw || true
           python3 - <<'P'
           import json,shutil

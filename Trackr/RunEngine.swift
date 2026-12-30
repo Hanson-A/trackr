@@ -3,6 +3,7 @@ import Combine
 import CoreLocation
 import CoreMotion
 import Foundation
+import os
 
 /// The lines on the map, one file per run. They stay on this phone and aren't part of the export.
 enum Routes {
@@ -66,6 +67,8 @@ enum Routes {
         }
         live = old
     }
+
+    private static let log = Logger(subsystem: "com.hanson.trackr", category: "run")
 
     // MARK: The buttons
 
@@ -254,8 +257,9 @@ enum Routes {
             if let one = open.first(where: { $0.activityState == .active || $0.activityState == .stale }) {
                 await one.update(content)
             } else if ActivityAuthorizationInfo().areActivitiesEnabled {
-                _ = try? Activity.request(attributes: RunAttributes(), content: content)
-            }
+                do { _ = try Activity.request(attributes: RunAttributes(), content: content) }
+                catch { Self.log.error("Lock Screen run: \(error, privacy: .public)") }
+            } else { Self.log.error("Lock Screen run: turned off in Settings") }
         }
     }
 

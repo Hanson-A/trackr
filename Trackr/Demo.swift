@@ -52,7 +52,8 @@ enum Demo {
             PlanItem(title: "Call the bank", day: Day.add(-1, to: today))
         ]
         if UserDefaults.standard.string(forKey: "alarm") != nil {
-            d.items.append(PlanItem(title: "Leave for class", minutes: Day.minutes(Date()) + 3))
+            d.items.append(PlanItem(title: "Pack your bag", minutes: Day.minutes(Date()) + 1))
+            d.items.append(PlanItem(title: "Leave for class", minutes: Day.minutes(Date()) + 4))
         }
         for item in d.items { d.remember(item) }
         for title in ["Get groceries", "Water the plants", "Get groceries"] { d.remember(PlanItem(title: title, day: Day.add(-3, to: today), minutes: 1080)) }
