@@ -365,7 +365,7 @@ struct FoodPicker: View {
                 if store.data.savedMeals.isEmpty { empty("Group foods you eat together, or build a recipe and log it by the serving.") }
                 list(store.data.savedMeals) { saved in
                     line(saved.name, saved.items.count == 1 ? "1 food" : "\(saved.items.count) foods", "1 serving",
-                         Int(saved.perServing.kcal.rounded()), .meal) { chosen = saved.food } quick: {
+                         Int(saved.perServing.kcal.rounded()), saved.food.icon) { chosen = saved.food } quick: {
                         add(FoodEntry(saved.food, portion: saved.food.usual, meal: meal, day: target))
                     }
                     .contextMenu { Button("Edit") { editingMeal = saved } }
