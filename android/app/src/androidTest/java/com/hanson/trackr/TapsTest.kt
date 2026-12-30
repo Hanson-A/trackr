@@ -91,6 +91,7 @@ class TapsTest {
     }
 
     @Test fun c_newTask() {
+        phone.executeShellCommand("pm grant com.hanson.trackr android.permission.POST_NOTIFICATIONS")
         open("lemon-light")
         tap(By.desc("Add")); shot("task-new")
         type("Name", "Stretch"); shot("task-keyboard"); hideKeyboard()
@@ -202,7 +203,8 @@ class TapsTest {
     /** Needs the internet: a real barcode and a brand search. */
     @Test fun k_online() {
         open("lemon-light"); tap(By.text("Nutrition")); tap(By.desc("Add")); Thread.sleep(1500)
-        tap(By.text("Scan")); shot("scan"); type("Barcode number", "3017620422003"); hideKeyboard(); tap(By.text("Look it up")); Thread.sleep(6000); shot("barcode")
+        tap(By.text("Scan")); shot("scan"); tap(By.desc("Barcode number")); Thread.sleep(1500)
+        "3017620422003".forEach { phone.executeShellCommand("input text $it"); Thread.sleep(150) }; Thread.sleep(1000); hideKeyboard(); tap(By.text("Look it up")); Thread.sleep(6000); shot("barcode")
         find(By.textContains("Nutella")); reach(By.text("Add")).click(); Thread.sleep(1500)
         assertTrue(Store.data.foods(Store.today).any { "Nutella" in it.name })
         

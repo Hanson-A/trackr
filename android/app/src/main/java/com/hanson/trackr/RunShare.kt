@@ -71,7 +71,7 @@ class RunCard(private val context: Context, private val log: RunLog, private val
         }
         // Dark enough at the bottom to read white on anything.
         val fade = Paint().apply {
-            shader = LinearGradient(0f, SIDE * 0.45f, 0f, SIDE, intArrayOf(0, android.graphics.Color.argb(if (isMap) 158 else 128, 0, 0, 0), android.graphics.Color.argb(199, 0, 0, 0)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, SIDE * 0.45f, 0f, SIDE, intArrayOf(0, android.graphics.Color.argb(if (isMap) 189 else 128, 0, 0, 0), android.graphics.Color.argb(199, 0, 0, 0)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
         }
         canvas.drawRect(0f, SIDE * 0.45f, SIDE, SIDE, fade)
         val lift = if (isMap) 44f else 0f

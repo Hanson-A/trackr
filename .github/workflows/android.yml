@@ -44,7 +44,7 @@ jobs:
           timeout 20 adb shell settings put secure show_ime_with_hard_keyboard 1
           timeout 120 adb install -r android/app/build/outputs/apk/debug/app-debug.apk | tee -a out/results.txt
           timeout 120 adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | tee -a out/results.txt
-          for t in ${ONLY:-a_looks b_tasksAndRoutines c_newTask d_medicineAndWater e_welcome f_reminders g_splashPlaysOnce h_food i_plan j_mealsAndGoals k_online m_medicine p_reminders q_reminderChoices r_workouts s_runs t_treadmill}; do
+          for t in ${ONLY:-a_looks b_tasksAndRoutines c_newTask d_medicineAndWater e_welcome f_reminders g_splashPlaysOnce h_food i_plan j_mealsAndGoals k_online m_medicine n_goalsAndYou o_repeatAndIcons p_reminders q_reminderChoices r_workouts s_runs t_treadmill}; do
             say "== $t"
             timeout 260 adb shell am instrument -w -e class com.hanson.trackr.TapsTest#$t com.hanson.trackr.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | grep -vE "^$|^Time" | head -14 | tee -a out/results.txt || say "$t took too long"
           done

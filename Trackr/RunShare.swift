@@ -25,7 +25,7 @@ struct RunCard: View {
                     .scaleEffect(isMap ? 1 : zoom).offset(isMap ? .zero : shift)
             }
             // Dark enough at the bottom to read white on anything.
-            LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black.opacity(isMap ? 0.62 : 0.5), location: 0.78), .init(color: .black.opacity(0.78), location: 1)],
+            LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black.opacity(isMap ? 0.74 : 0.5), location: 0.78), .init(color: .black.opacity(0.78), location: 1)],
                            startPoint: .top, endPoint: .bottom)
             if isMap, let picture {
                 // Apple's name stays readable on their map.
