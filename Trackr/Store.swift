@@ -17,7 +17,10 @@ struct Backup: Transferable {
 @MainActor
 final class Store: ObservableObject {
     @Published var data: AppData {
-        didSet { if data != oldValue { save() } }
+        didSet {
+            if data.foodIcons != oldValue.foodIcons { FoodIcons.custom = data.foodIcons }
+            if data != oldValue { save() }
+        }
     }
     @Published var now = Date()
     /// The session that just finished, until you close it.
@@ -28,6 +31,9 @@ final class Store: ObservableObject {
     @Published var foodDay: String?
     /// The Plan your day screen, opened by the morning reminder or from Today.
     @Published var planning = false
+    /// A tab to jump to, and the page open on You.
+    @Published var goTo: AppTab?
+    @Published var youPages: [YouPage] = []
     var focusTimer: Task<Void, Never>?
 
     static let shared = Store()
@@ -50,6 +56,8 @@ final class Store: ObservableObject {
             }
         }
         data = loaded
+        FoodIcons.custom = loaded.foodIcons
+        if let page = Demo.page { youPages = [page] }
     }
 
     private func save() {

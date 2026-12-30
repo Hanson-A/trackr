@@ -310,6 +310,11 @@ enum MealReader {
 }
 
 extension Day {
+    /// "Tue, Jan 5".
+    static func short(_ key: String) -> String {
+        date(fromKey: key)?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) ?? key
+    }
+
     /// "Today", "Tomorrow", "Yesterday" or "Thursday, Dec 31".
     static func name(_ key: String, today: String) -> String {
         if key == today { return "Today" }
@@ -365,7 +370,9 @@ extension Store {
             new.fromPlan = data.foods[i].fromPlan
             data.foods[i] = new
         } else if let i = data.plannedFoods.firstIndex(where: { $0.id == entry.id }) {
-            data.plannedFoods[i] = entry
+            var new = entry
+            new.planID = data.plannedFoods[i].planID
+            data.plannedFoods[i] = new
         } else if entry.day > today {
             plan(entry)
         } else {
@@ -387,6 +394,7 @@ extension Store {
             new.id = UUID()
             new.day = day
             new.fromPlan = nil
+            new.planID = nil
             if let meal { new.meal = meal }
             log(new)
         }

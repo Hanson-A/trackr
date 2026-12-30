@@ -103,6 +103,12 @@ struct RootView: View {
             if url.host() == "plan" { store.planning = true }
             if let to = AppTab(rawValue: url.host() ?? ""), tabs.contains(to) { adding = false; tab = to }
         }
+        .onChange(of: store.goTo) { _, to in
+            guard let to else { return }
+            tab = to
+            store.goTo = nil
+        }
+        .onChange(of: tab) { _, new in if new != .you { store.youPages = [] } }
         .onChange(of: store.planning) { _, now in if now { adding = false; training = false; tab = .today } }
         .onChange(of: scheme, initial: true) { _, new in
             if store.settings.matchPhone { store.phoneDark = new == .dark }

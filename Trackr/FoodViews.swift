@@ -92,6 +92,8 @@ struct FoodPicker: View {
     @State private var query = ""
     @State private var found: [FoodItem] = []
     @State private var online: [FoodItem] = []
+    /// Searches from this visit, so going back a letter doesn't ask again.
+    @State private var known: [String: [FoodItem]] = [:]
     @State private var searching = false
     @State private var note: String?
     @State private var tab = Tab.recent
@@ -106,6 +108,7 @@ struct FoodPicker: View {
     @State private var planDay = ""
     @State private var showPlan = false
     @State private var editing: FoodEntry?
+    @State private var repeating: FoodPlan?
 
     /// The day a food goes on. Only the plan can hold food for later days.
     private var target: String { planning ? planDay : min(day, store.today) }
@@ -117,8 +120,8 @@ struct FoodPicker: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if planning { days }
                     if onAdd == nil { MealChoices(meal: $meal) }
-                    if planning { plan }
-                    SearchBox(prompt: "Search foods", text: $query) { Task { await searchOnline() } }
+                    if planning { plan; repeats }
+                    SearchBox(prompt: "Search foods", text: $query)
                     if query.trimmingCharacters(in: .whitespaces).isEmpty { home } else { results }
                 }
                 .padding(20)
@@ -141,8 +144,9 @@ struct FoodPicker: View {
             planDay = planning ? day : Day.add(1, to: store.today)
         }
         .sheet(item: $editing) { entry in EntrySheet(entry: entry).styled(store) }
+        .sheet(item: $repeating) { RepeatSheet(plan: $0).styled(store) }
         .task(id: query) {
-            online = []; note = nil
+            online = []; note = nil; searching = false
             let text = query
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
@@ -155,6 +159,11 @@ struct FoodPicker: View {
             found = list
             dishes = menus
             allDishes = false
+            // Brands come from the internet, so they wait until you stop typing.
+            guard text.trimmingCharacters(in: .whitespaces).count >= 3 else { return }
+            if known[text] == nil { try? await Task.sleep(for: .milliseconds(450)) }
+            guard !Task.isCancelled else { return }
+            await searchOnline()
         }
         .sheet(item: $chosen) { food in
             PortionSheet(food: food, meal: meal, day: target, onSave: add).styled(store)
@@ -258,6 +267,33 @@ struct FoodPicker: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
+    /// Plans that repeat for weeks, and a way to start one from the chosen day.
+    @ViewBuilder private var repeats: some View {
+        let own = store.planned(on: planDay).filter { $0.planID == nil }
+        VStack(spacing: 0) {
+            ForEach(store.data.foodPlans.filter { $0.end >= store.today }) { plan in
+                Button { repeating = plan } label: {
+                    HStack(spacing: 14) {
+                        Icon("repeat", size: 22).foregroundStyle(theme.listIcon)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(plan.second == nil ? "Repeating week" : "Two weeks taking turns").font(.headline)
+                            Text("Until \(Day.short(plan.end))").font(.footnote).foregroundStyle(theme.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Icon("right", size: 18).foregroundStyle(theme.secondary)
+                    }
+                    .frame(minHeight: 50).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Line()
+            }
+            Button {
+                repeating = FoodPlan(start: planDay, first: own.map { FoodPlan.Item(entry: $0) })
+            } label: { Label { Text(own.isEmpty ? "Plan for several weeks" : "Repeat this plan") } icon: { Icon("repeat", size: 18) } }
+                .buttonStyle(FlatButton(quiet: true, height: 44)).padding(.top, 8)
+        }
+    }
+
     /// What the chosen day has so far, folded away so searching stays close.
     @ViewBuilder private var plan: some View {
         let entries = Meal.allCases.flatMap { slot in store.planned(on: planDay).filter { $0.slot == slot } }
@@ -281,7 +317,7 @@ struct FoodPicker: View {
                         HStack(spacing: 14) {
                             Button { editing = entry } label: {
                                 HStack(spacing: 14) {
-                                    Icon(entry.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                                    Icon(entry.icon, size: 24).foregroundStyle(theme.listIcon)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(entry.name).font(.headline).lineLimit(1)
                                         Text("\(entry.slot.label), \(entry.calories) Cals").font(.footnote).foregroundStyle(theme.secondary)
@@ -319,7 +355,7 @@ struct FoodPicker: View {
                 let recent = store.recentFoods
                 if recent.isEmpty { empty("Foods you log show up here, so the next time is one tap.") }
                 list(recent) { entry in
-                    line(entry.name, entry.food?.brand, entry.amountText, entry.calories, entry.kind) { reopen(entry) } quick: { again(entry) }
+                    line(entry.name, entry.food?.brand, entry.amountText, entry.calories, entry.icon) { reopen(entry) } quick: { again(entry) }
                 }
             case .saved:
                 if store.data.savedFoods.isEmpty { empty("Tap the star on a food to keep it here.") }
@@ -381,22 +417,20 @@ struct FoodPicker: View {
                 }
             }
             if !dishes.isEmpty && !dishesLast { fastFood }
-            if !found.isEmpty {
+            if !foods.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     SectionTitle(title: "Foods")
-                    list(found) { row($0) }
+                    list(foods) { row($0) }
                 }
             }
             if !dishes.isEmpty && dishesLast { fastFood }
-            VStack(alignment: .leading, spacing: 8) {
-                SectionTitle(title: "Brands", detail: "Open Food Facts")
-                if searching {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 50)
-                } else if online.isEmpty {
-                    if let note { Text(note).foregroundStyle(theme.secondary) }
-                    Button("Search brands online") { Task { await searchOnline() } }.buttonStyle(FlatButton(quiet: true, height: 44))
-                } else {
-                    list(online) { row($0) }
+            if searching {
+                HStack(spacing: 10) { ProgressView(); Text("Looking for brands").foregroundStyle(theme.secondary) }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            } else if let note {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(note).foregroundStyle(theme.secondary)
+                    Button("Look for brands again") { Task { await searchOnline() } }.buttonStyle(FlatButton(quiet: true, height: 44))
                 }
             }
             Button("Add it by hand") { tool = .quick }.buttonStyle(FlatButton(quiet: true, height: 44))
@@ -427,19 +461,36 @@ struct FoodPicker: View {
             .filter { FoodList.score(wanted, FoodList.words($0.name + " " + ($0.brand ?? "")), common: true) != nil }
     }
 
-    private func searchOnline() async {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty, !searching else { return }
-        searching = true
-        defer { searching = false }
-        do {
-            let list = try await OpenFoodFacts.search(text)
-            guard text == query.trimmingCharacters(in: .whitespaces) else { return }
-            online = list
-            note = list.isEmpty ? "Nothing found for \"\(text)\"." : nil
-        } catch {
-            note = "Couldn't reach Open Food Facts. Check your connection and try again."
+    /// The built-in list and the brands together, best match first.
+    private var foods: [FoodItem] {
+        guard !online.isEmpty else { return found }
+        let wanted = FoodList.words(query)
+        func rank(_ food: FoodItem, _ i: Int, brand: Bool) -> Double {
+            let words = FoodList.words(brand ? food.name + " " + (food.brand ?? "") : food.name)
+            // Ones without all the words stay in the order they came, after the rest.
+            guard let score = FoodList.score(wanted, words, common: brand || food.isCommon == true) else { return (brand ? 100 : 200) + Double(i) }
+            return score + (brand ? 3 : 0)
         }
+        let all = found.enumerated().map { ($0.element, rank($0.element, $0.offset, brand: false)) }
+            + online.enumerated().map { ($0.element, rank($0.element, $0.offset, brand: true)) }
+        return all.sorted { $0.1 < $1.1 }.map(\.0)
+    }
+
+    private func searchOnline() async {
+        let text = query
+        if let list = known[text] { online = list; return }
+        searching = true
+        note = nil
+        do {
+            let list = try await OpenFoodFacts.search(text.trimmingCharacters(in: .whitespaces))
+            guard text == query, !Task.isCancelled else { return }
+            known[text] = list
+            withAnimation(.easeOut(duration: 0.2)) { online = list }
+        } catch {
+            guard text == query, !Task.isCancelled else { return }
+            note = "Brands need the internet. Check your connection and try again."
+        }
+        searching = false
     }
 
     // MARK: Rows
@@ -455,17 +506,17 @@ struct FoodPicker: View {
 
     private func row(_ food: FoodItem) -> some View {
         let kcal = Int((food.per100.kcal * food.usual.grams / 100).rounded())
-        return line(food.name, food.brand, food.usual.label, kcal, food.kind) { chosen = food } quick: {
+        return line(food.name, food.brand, food.usual.label, kcal, food.icon) { chosen = food } quick: {
             add(FoodEntry(food, portion: food.usual, meal: meal, day: target))
         }
     }
 
-    private func line(_ name: String, _ detail: String?, _ amount: String?, _ kcal: Int, _ kind: FoodKind,
+    private func line(_ name: String, _ detail: String?, _ amount: String?, _ kcal: Int, _ icon: String,
                       open: @escaping () -> Void, quick: @escaping () -> Void) -> some View {
         HStack(spacing: 14) {
             Button(action: open) {
                 HStack(spacing: 14) {
-                    Icon(kind.icon, size: 26).foregroundStyle(theme.listIcon)
+                    Icon(icon, size: 26).foregroundStyle(theme.listIcon)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
                         Text(([detail, amount].compactMap { $0 } + ["\(kcal) Cals"]).joined(separator: ", "))
@@ -524,6 +575,7 @@ struct PortionSheet: View {
     @State private var amount = 1.0
     @State private var portion = Portion.gram
     @State private var ready = false
+    @State private var choosing: IconChoice?
     /// Another size of the same menu item.
     @State private var resized: FoodItem?
 
@@ -539,10 +591,18 @@ struct PortionSheet: View {
                 }
                 .buttonStyle(Press()).accessibilityLabel(store.isSaved(item) ? "Remove from saved" : "Save this food")
             }
+            .sheet(item: $choosing) { IconPicker(choice: $0).styled(store) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     HStack(spacing: 16) {
-                        Icon(food.kind.icon, size: 48)
+                        Button { choosing = IconChoice(id: item.id, name: food.name, now: item.icon) } label: {
+                            Icon(item.icon, size: 48).padding(4)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Icon("edit", size: 15).padding(4).background(theme.background, in: Circle()).offset(x: 5, y: 4)
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(Press()).accessibilityLabel("Change the icon")
                         VStack(alignment: .leading, spacing: 2) {
                             Text(food.name).font(.title2.bold())
                             if let brand = food.brand { Text(brand).foregroundStyle(theme.secondary) }
@@ -919,7 +979,7 @@ struct DescribeSheet: View {
         HStack(spacing: 14) {
             Button { changing = part } label: {
                 HStack(spacing: 14) {
-                    Icon(part.food?.kind.icon ?? "search", size: 26).foregroundStyle(theme.listIcon)
+                    Icon(part.food?.icon ?? "search", size: 26).foregroundStyle(theme.listIcon)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(part.food?.name ?? part.text).font(.headline).multilineTextAlignment(.leading)
                         Text(part.food.map { "\(part.portion.text(part.amount)), \(Int(($0.per100.kcal * part.portion.grams * part.amount / 100).rounded())) Cals" }
@@ -999,7 +1059,7 @@ struct MealBuilder: View {
                     HStack(spacing: 14) {
                         Button { changing = item } label: {
                             HStack(spacing: 14) {
-                                Icon(item.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                                Icon(item.icon, size: 24).foregroundStyle(theme.listIcon)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(item.name).font(.headline).multilineTextAlignment(.leading)
                                     Text([item.detail, "\(item.calories) Cals"].compactMap { $0 }.joined(separator: ", "))
@@ -1082,7 +1142,7 @@ struct MealEditor: View {
                 SectionTitle(title: "Foods", detail: meal.items.isEmpty ? nil : "\(Int(meal.items.reduce(0) { $0 + $1.nutrients.kcal }.rounded())) Cals")
                 ForEach(meal.items) { item in
                     HStack(spacing: 14) {
-                        Icon(item.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                        Icon(item.icon, size: 24).foregroundStyle(theme.listIcon)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(item.name).font(.headline)
                             Text([item.detail, "\(item.calories) Cals"].compactMap { $0 }.joined(separator: ", "))

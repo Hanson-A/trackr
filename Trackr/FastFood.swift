@@ -112,7 +112,7 @@ struct DishRow: View {
         HStack(spacing: 14) {
             Button(action: open) {
                 HStack(spacing: 14) {
-                    Icon(dish.kind.icon, size: 26).foregroundStyle(theme.listIcon)
+                    Icon(dish.usual.icon, size: 26).foregroundStyle(theme.listIcon)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(dish.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
                         Text(detail).font(.footnote).foregroundStyle(theme.secondary).lineLimit(1)

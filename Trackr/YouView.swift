@@ -1,6 +1,33 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The pages behind the list on You.
+enum YouPage: String, Hashable {
+    case goals, colours, reminders, health, training, backup, about
+    var title: String {
+        switch self {
+        case .goals: return "Daily goals"
+        case .colours: return "Colours"
+        case .reminders: return "Reminders"
+        case .health: return "Apple Health"
+        case .training: return "Workouts and focus"
+        case .backup: return "Your data"
+        case .about: return "About Trackr"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .goals: return "calculator"
+        case .colours: return "sparkles"
+        case .reminders: return "bell"
+        case .health: return "stats"
+        case .training: return "dumbbell"
+        case .backup: return "share"
+        case .about: return "info"
+        }
+    }
+}
+
 struct YouView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
@@ -12,13 +39,21 @@ struct YouView: View {
     @State private var unreadable = false
 
     var body: some View {
-        Page {
-            profile
-            sections
-            colours
-            goals
-            extras
-            info
+        NavigationStack(path: $store.youPages) {
+            Page {
+                profile
+                sections
+                pages
+            }
+            .foregroundStyle(theme.ink)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: YouPage.self) { page in
+                Page { content(page) }
+                    .foregroundStyle(theme.ink)
+                    .navigationTitle(page.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(theme.background, for: .navigationBar)
+            }
         }
         .confirmationDialog("Erase everything in the app?", isPresented: $erasing, titleVisibility: .visible) {
             Button("Erase everything", role: .destructive) { store.data = AppData() }
@@ -36,6 +71,50 @@ struct YouView: View {
             Button("Cancel", role: .cancel) {}
         }
         .alert("That file isn't a Trackr backup", isPresented: $unreadable) {}
+    }
+
+    private var pages: some View {
+        let all: [YouPage] = [.goals, .colours, .reminders, .health, .training, .backup, .about]
+        let shown = all.filter { $0 != .training || store.settings.showWorkouts || store.settings.showFocus }
+        return VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: "Settings")
+            ForEach(shown, id: \.self) { page in
+                NavigationLink(value: page) {
+                    HStack(spacing: 14) {
+                        Icon(page.icon).foregroundStyle(theme.listIcon)
+                        Text(page.title).font(.headline)
+                        Spacer()
+                        if let now = summary(page) { Text(now).foregroundStyle(theme.secondary) }
+                        Icon("right", size: 18).foregroundStyle(theme.secondary)
+                    }
+                    .frame(minHeight: 50).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if page != shown.last { Line() }
+            }
+        }
+    }
+
+    /// What's set now, where one word says it.
+    private func summary(_ page: YouPage) -> String? {
+        switch page {
+        case .goals: return store.settings.showNutrition ? "\(store.settings.calorieGoal.formatted()) Cals" : nil
+        case .colours: return store.settings.theme.label
+        case .health: return store.settings.health ? "On" : "Off"
+        default: return nil
+        }
+    }
+
+    @ViewBuilder private func content(_ page: YouPage) -> some View {
+        switch page {
+        case .goals: GoalsPage()
+        case .colours: colours
+        case .reminders: reminders
+        case .health: healthPage
+        case .training: training
+        case .backup: backup
+        case .about: about
+        }
     }
 
     private var profile: some View {
@@ -86,7 +165,6 @@ struct YouView: View {
 
     private var colours: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(title: "Colours")
             Choices(options: [(AppSettings.Shade.phone, "Match phone"), (.light, "Light"), (.dark, "Dark")], value: $store.data.settings.shade)
                 .padding(.bottom, 6)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 18) {
@@ -125,39 +203,6 @@ struct YouView: View {
             .frame(width: 29, height: 29)
     }
 
-    private var goals: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionTitle(title: "Daily goals").padding(.bottom, 4)
-            if store.settings.showNutrition {
-                NumberRow(title: "Calories", value: $store.data.settings.calorieGoal)
-                Line()
-                NumberRow(title: "Protein", unit: "g", value: $store.data.settings.proteinGoal)
-                Line()
-                NumberRow(title: "Carbs", unit: "g", value: $store.data.settings.carbsGoal)
-                Line()
-                NumberRow(title: "Fat", unit: "g", value: $store.data.settings.fatGoal)
-                Line()
-            }
-            if store.settings.showWater {
-                Stepper(value: Binding(get: { store.settings.waterTarget }, set: { store.data.settings.waterMl = $0 }), in: 1000...5000, step: 200) {
-                    row("Water", Water.text(Double(store.settings.waterTarget)))
-                }
-                .frame(minHeight: 46)
-                Line()
-            }
-            if store.settings.showSteps {
-                NumberRow(title: "Steps", value: $store.data.settings.stepGoal)
-                Line()
-            }
-            if store.settings.showWorkouts {
-                Stepper(value: $store.data.settings.restSeconds, in: 15...300, step: 15) {
-                    row("Rest between sets", "\(store.settings.restSeconds) s")
-                }
-                .frame(minHeight: 46)
-            }
-        }
-    }
-
     private func row(_ title: String, _ value: String) -> some View {
         HStack {
             Text(title).font(.headline)
@@ -166,18 +211,21 @@ struct YouView: View {
         }
     }
 
-    private var extras: some View {
+    private var healthPage: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle(title: "Extras")
             option("Share with Apple Health", "Sends the food, water, weight and workouts you log from today on, and reads your steps and weight.",
                    Binding(get: { store.settings.health }, set: { on in
                        store.data.settings.health = on
                        health.problem = nil
                        if on { Task { await health.turnOn(store); await steps.readHealth(store) } }
                    }))
-            if let problem = health.problem { Text(problem).font(.footnote).padding(.bottom, 8) }
-            if let check = health.check { Text(check).font(.footnote).padding(.bottom, 8) }
-            Line()
+            if let problem = health.problem { Text(problem).font(.footnote) }
+            if let check = health.check { Text(check).font(.footnote) }
+        }
+    }
+
+    private var reminders: some View {
+        VStack(alignment: .leading, spacing: 4) {
             option("Remind me to plan my day", "Every morning, to add anything extra on top of your routines.",
                    Binding(get: { store.settings.planReminder }, set: { on in
                        store.data.settings.planReminder = on
@@ -188,9 +236,7 @@ struct YouView: View {
                                                     set: { store.data.settings.planAt = Day.minutes($0) }),
                            displayedComponents: .hourAndMinute).padding(.bottom, 8)
             }
-            Line()
             if store.settings.showNutrition {
-                option("Add calories I burn", "Raises the day's goal by an estimate from your steps and workouts.", $store.data.settings.addBurned)
                 Line()
                 Toggle("Remind me to log food", isOn: Binding(get: { !store.settings.foodReminders.isEmpty }, set: { on in
                     store.data.settings.foodReminders = on ? [13 * 60, 20 * 60] : []
@@ -202,8 +248,19 @@ struct YouView: View {
                         set: { if i < store.settings.foodReminders.count { store.data.settings.foodReminders[i] = Day.minutes($0) } }),
                         displayedComponents: .hourAndMinute)
                 }
-                Line()
             }
+        }
+    }
+
+    private var training: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if store.settings.showWorkouts {
+                Stepper(value: $store.data.settings.restSeconds, in: 15...300, step: 15) {
+                    row("Rest between sets", "\(store.settings.restSeconds) s")
+                }
+                .frame(minHeight: 46)
+            }
+            if store.settings.showWorkouts && store.settings.showFocus { Line() }
             if store.settings.showFocus {
                 option("Keep the Lock Screen timer moving", "Trackr stays awake quietly during a focus session, so the timer goes on to the next block by itself. Uses a little battery.",
                        $store.data.settings.focus.keepUpdated)
@@ -219,10 +276,8 @@ struct YouView: View {
         .padding(.bottom, 8)
     }
 
-    private var info: some View {
+    private var about: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Everything you add stays on this phone, and in Apple Health if you share it. Deleting the app deletes it too.")
-                .font(.footnote).foregroundStyle(theme.secondary)
             Text("Food data from the USDA food database and [Open Food Facts](https://openfoodfacts.org), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).")
                 .font(.footnote).foregroundStyle(theme.secondary)
             Text("Fast food numbers come from each chain's Canadian nutrition information. Menus change, and Trackr isn't connected to any of them.")
@@ -230,6 +285,15 @@ struct YouView: View {
             Text("Exercise data by [RepDB (repdb.co)](https://repdb.co)")
                 .font(.footnote).foregroundStyle(theme.secondary)
             Text("Some exercise drawings adapted from [Everkinetic](https://github.com/everkinetic/data) via [open-exercise-muscles](https://github.com/ABaiMate/open-exercise-muscles), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Exercise list and photos from [free-exercise-db](https://github.com/yuhonas/free-exercise-db).")
+                .font(.footnote).foregroundStyle(theme.secondary)
+            Text("Icons from Lucide, Tabler and Hugeicons.")
+                .font(.footnote).foregroundStyle(theme.secondary)
+        }
+    }
+
+    private var backup: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Everything you add stays on this phone, and in Apple Health if you share it. Deleting the app deletes it too.")
                 .font(.footnote).foregroundStyle(theme.secondary)
             ShareLink(item: store.backup, preview: SharePreview("Trackr backup")) {
                 Label { Text("Export my data") } icon: { Icon("share", size: 18) }

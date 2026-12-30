@@ -96,6 +96,8 @@ struct FoodEntry: Identifiable, Codable, Equatable {
     var items: [FoodEntry]?
     /// Came from the plan, so its tick can be taken back.
     var fromPlan: Bool?
+    /// The repeating plan that put it there.
+    var planID: UUID?
 
     var nutrients: Nutrients {
         full ?? Nutrients(kcal: Double(calories), protein: Double(protein), carbs: Double(carbs), fat: Double(fat))
@@ -395,6 +397,15 @@ struct BodyInfo: Codable, Equatable {
             case .high: return "Very active"
             }
         }
+        /// Steps are a guide, not a rule.
+        var detail: String {
+            switch self {
+            case .low: return "A desk job or classes, and little or no exercise. Under 5,000 steps a day."
+            case .light: return "On your feet part of the day, or light exercise 1 to 3 days a week. About 5,000 to 7,500 steps."
+            case .active: return "On the move most of the day, or a proper workout 3 to 5 days a week. About 7,500 to 12,500 steps."
+            case .high: return "A physical job, or hard training 6 to 7 days a week. Over 12,500 steps."
+            }
+        }
         var factor: Double {
             switch self {
             case .low: return 1.2
@@ -430,17 +441,63 @@ struct BodyInfo: Codable, Equatable {
     var cm = 175.0
     var activity = Activity.light
     var aim = Aim.keep
+    /// Pounds a week, below zero to lose. Nil in files from before 0.12, which had a fixed list.
+    var pace: Double?
+
+    /// The fastest the app will plan for, either way.
+    static let fastestLoss = 2.0, fastestGain = 1.0
+    static let poundsInKg = 2.20462
+    var weekly: Double { min(Self.fastestGain, max(-Self.fastestLoss, pace ?? aim.calories / 500)) }
+    var lowest: Double { sex == .male ? 1500 : 1200 }
+
+    /// What you'd eat to stay the same.
+    func upkeep(kg: Double) -> Double {
+        (10 * kg + 6.25 * cm - 5 * Double(age) + (sex == .male ? 5 : -161)) * activity.factor
+    }
+    /// The pace that's left when the calories can't go any lower.
+    func realPace(kg: Double) -> Double { (max(lowest, upkeep(kg: kg) + weekly * 500) - upkeep(kg: kg)) / 500 }
 
     struct Plan: Equatable { var calories: Int; var protein: Int; var carbs: Int; var fat: Int }
 
     /// Mifflin-St Jeor for what the body uses, then 1.6 g of protein per kg, 28% fat, and carbs for the rest.
     func plan(kg: Double) -> Plan {
-        let rest = 10 * kg + 6.25 * cm - 5 * Double(age) + (sex == .male ? 5 : -161)
-        let floor = sex == .male ? 1500.0 : 1200.0
-        let kcal = (max(floor, rest * activity.factor + aim.calories) / 10).rounded() * 10
+        // About 3,500 calories to a pound, so 500 a day for each pound a week.
+        let kcal = (max(lowest, upkeep(kg: kg) + weekly * 500) / 10).rounded() * 10
         let protein = (kg * 1.6).rounded()
         let fat = (kcal * 0.28 / 9).rounded()
         return Plan(calories: Int(kcal), protein: Int(protein), carbs: Int(max(0, (kcal - protein * 4 - fat * 9) / 4).rounded()), fat: Int(fat))
+    }
+}
+
+/// A week of food that repeats, or two that take turns.
+struct FoodPlan: Identifiable, Codable, Equatable {
+    /// One food in a plan, on every day or on one weekday (1 is Sunday).
+    struct Item: Identifiable, Codable, Equatable {
+        var id = UUID()
+        var weekday: Int?
+        var entry: FoodEntry
+    }
+    static let longest = 12
+    var id = UUID()
+    var start: String
+    var weeks = 4
+    var first: [Item] = []
+    /// The other week, when two take turns.
+    var second: [Item]?
+
+    var end: String { Day.add(weeks * 7 - 1, to: start) }
+
+    /// The foods for a day, as new entries. The first week starts on the first day, whatever weekday that is.
+    func foods(on day: String) -> [FoodEntry] {
+        guard day >= start, day <= end, let from = Day.date(fromKey: start), let date = Day.date(fromKey: day) else { return [] }
+        let days = Calendar.current.dateComponents([.day], from: from, to: date).day ?? 0
+        let week = days / 7 % 2 == 1 ? second ?? first : first
+        let weekday = Calendar.current.component(.weekday, from: date)
+        return week.filter { $0.weekday == nil || $0.weekday == weekday }.map { item in
+            var new = item.entry
+            new.id = UUID(); new.day = day; new.fromPlan = nil; new.planID = id
+            return new
+        }
     }
 }
 
@@ -453,6 +510,9 @@ struct AppData: Codable, Equatable {
     var foods: [FoodEntry] = []
     /// Food planned for a day but not eaten yet. Kept apart, so nothing counts it.
     var plannedFoods: [FoodEntry] = []
+    var foodPlans: [FoodPlan] = []
+    /// food -> the icon you chose for it
+    var foodIcons: [String: String] = [:]
     var routines: [WorkoutRoutine] = []
     var folders: [String]?
     var workouts: [WorkoutLog] = []
@@ -511,7 +571,7 @@ extension AppData {
         self.init()
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ value: inout T) throws { value = try c.decodeIfPresent(T.self, forKey: key) ?? value }
-        try read(.items, &items); try read(.dayRoutines, &dayRoutines); try read(.medicines, &medicines); try read(.foods, &foods); try read(.plannedFoods, &plannedFoods); try read(.routines, &routines)
+        try read(.items, &items); try read(.dayRoutines, &dayRoutines); try read(.medicines, &medicines); try read(.foods, &foods); try read(.plannedFoods, &plannedFoods); try read(.foodPlans, &foodPlans); try read(.foodIcons, &foodIcons); try read(.routines, &routines)
         groupOldRoutines()
         knownTasks = try c.decodeIfPresent([KnownTask].self, forKey: .knownTasks)
         if knownTasks == nil { for item in items.sorted(by: { $0.day < $1.day }) { remember(item) } }
@@ -734,6 +794,25 @@ extension AppData {
         }
         medicines[i] = medicine
     }
+
+    /// Puts a repeating plan on its days. Days that are over, and today once a plan has started, keep what they have.
+    mutating func save(_ plan: FoodPlan, today: String) {
+        let old = foodPlans.first { $0.id == plan.id }
+        let from = max(plan.start, old.map { $0.start <= today } == true ? Day.add(1, to: today) : today)
+        clear(plan.id, from: old.map { $0.start <= today } == true ? Day.add(1, to: today) : today)
+        for n in 0..<max(0, plan.weeks * 7) {
+            let day = Day.add(n, to: plan.start)
+            if day >= from { plannedFoods += plan.foods(on: day) }
+        }
+        if let i = foodPlans.firstIndex(where: { $0.id == plan.id }) { foodPlans[i] = plan } else { foodPlans.append(plan) }
+    }
+
+    mutating func delete(plan id: UUID, today: String) {
+        clear(id, from: today)
+        foodPlans.removeAll { $0.id == id }
+    }
+
+    private mutating func clear(_ plan: UUID, from day: String) { plannedFoods.removeAll { $0.planID == plan && $0.day >= day } }
 
     func planned(on day: String) -> Nutrients {
         plannedFoods.filter { $0.day == day }.reduce(Nutrients()) { $0 + $1.nutrients }

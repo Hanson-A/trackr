@@ -7,6 +7,7 @@ enum Demo {
     static let fast = ProcessInfo.processInfo.arguments.contains("-fast")
     /// Lets the widget test tick something while the sample data is in use.
     static let taps = ProcessInfo.processInfo.arguments.contains("-taps")
+    static var page: YouPage? { on ? UserDefaults.standard.string(forKey: "page").flatMap(YouPage.init) : nil }
     static var tab: AppTab { AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .today }
     /// Holds the opening animation still at this many seconds, to take its picture.
     static var splash: Double? { UserDefaults.standard.string(forKey: "splash").flatMap(Double.init) }

@@ -12,6 +12,7 @@ struct NutritionView: View {
     @State private var picking: Meal? = nil
     /// A planned food being replaced with what you really had.
     @State private var swapping: FoodEntry? = nil
+    @State private var icon: IconChoice? = nil
     @State private var saving: SavedMeal? = nil
     @State private var stats = false
     @State private var goals = false
@@ -52,7 +53,8 @@ struct NutritionView: View {
         .sheet(item: $changing) { medicine in MedicineSheet(medicine: medicine).styled(store) }
         .deletes($deleting, store)
         .sheet(isPresented: $stats) { FoodStats().styled(store) }
-        .sheet(isPresented: $goals) { GoalSheet().styled(store) }
+        .sheet(isPresented: $goals) { GoalsGlance().styled(store) }
+        .sheet(item: $icon) { IconPicker(choice: $0).styled(store) }
         .sheet(isPresented: $weighing) { WeightSheet().styled(store).presentationDetents([.medium]) }
         .sheet(isPresented: $choosingDay) {
             DatePicker("Day", selection: dayDate, in: ...store.now.addingTimeInterval(90 * 86400), displayedComponents: .date)
@@ -138,7 +140,7 @@ struct NutritionView: View {
                 HStack(spacing: 6) {
                 Button { food = entry } label: {
                     HStack(spacing: 14) {
-                        Icon(entry.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                        Icon(entry.icon, size: 24).foregroundStyle(theme.listIcon)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(entry.name).font(.headline).lineLimit(1)
                             if let amount = entry.detail { Text(amount).font(.footnote).foregroundStyle(theme.secondary).lineLimit(1) }
@@ -158,6 +160,7 @@ struct NutritionView: View {
                     if !isToday { Button("Copy to today") { store.copy([entry], to: store.today) } }
                     if entry.items != nil { Button("Split into separate foods") { withAnimation { store.split(id: entry.id) } } }
                     if let item = entry.food { Button(store.isSaved(item) ? "Remove from saved" : "Save this food") { store.toggleSaved(item) } }
+                    Button("Change the icon") { choose(entry) }
                     Button("Delete", role: .destructive) { withAnimation { store.removeFood(entry.id) } }
                 }
                 if entry.id != entries.last?.id { Line() }
@@ -165,6 +168,8 @@ struct NutritionView: View {
             if entries.isEmpty && planned.isEmpty { Line().padding(.top, 4) }
         }
     }
+
+    private func choose(_ entry: FoodEntry) { icon = IconChoice(id: entry.iconKey, name: entry.name, now: entry.icon) }
 
     private func eat(_ entries: [FoodEntry]) {
         withAnimation(.snappy) { store.eat(Set(entries.map(\.id))) }
@@ -176,7 +181,7 @@ struct NutritionView: View {
         HStack(spacing: 2) {
             Button { food = entry } label: {
                 HStack(spacing: 14) {
-                    Icon(entry.kind.icon, size: 24).foregroundStyle(theme.listIcon)
+                    Icon(entry.icon, size: 24).foregroundStyle(theme.listIcon)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(entry.name).font(.headline).lineLimit(1)
                         Text([isAhead ? nil : "Planned", entry.detail, "\(entry.calories) Cals"].compactMap { $0 }.joined(separator: ", "))
@@ -191,6 +196,7 @@ struct NutritionView: View {
             Menu {
                 Button("Replace") { swapping = entry }
                 Button("Change the amount") { food = entry }
+                Button("Change the icon") { choose(entry) }
                 if entry.items != nil { Button("Split into separate foods") { withAnimation { store.split(id: entry.id) } } }
                 Button("Remove", role: .destructive) { withAnimation { store.removeFood(entry.id) } }
             } label: { Icon("dots", size: 20).frame(width: 40, height: 44).contentShape(Rectangle()) }
@@ -264,7 +270,7 @@ struct NutritionView: View {
             ForEach(Array(recent.enumerated()), id: \.element.id) { index, entry in
                 let angle = Self.spots[index] * .pi / 180
                 Button { food = entry } label: {
-                    Icon(entry.kind.icon, size: 42).floating(index).frame(width: 44, height: 44).contentShape(Rectangle())
+                    Icon(entry.icon, size: 42).floating(index).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(Press())
                 .transition(.scale(scale: 0.2).combined(with: .opacity))
