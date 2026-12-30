@@ -6,6 +6,8 @@ import SwiftUI
 struct RunCard: View {
     enum Third { case pace, calories }
     static let side: CGFloat = 360
+    /// Where Apple puts its name on a map picture.
+    static let credit = CGRect(x: 12, y: 332, width: 56, height: 19)
 
     var log: RunLog
     var miles: Bool
@@ -13,6 +15,7 @@ struct RunCard: View {
     /// Your photo, or the map with the route already drawn on.
     var picture: UIImage?
     var isMap: Bool
+    var credit: UIImage?
     var zoom: CGFloat = 1
     var shift: CGSize = .zero
 
@@ -27,11 +30,10 @@ struct RunCard: View {
             // Dark enough at the bottom to read white on anything.
             LinearGradient(stops: [.init(color: .clear, location: 0.45), .init(color: .black.opacity(isMap ? 0.74 : 0.5), location: 0.78), .init(color: .black.opacity(0.78), location: 1)],
                            startPoint: .top, endPoint: .bottom)
-            if isMap, let picture {
-                // Apple's name stays readable on their map.
-                Image(uiImage: picture).resizable().frame(width: Self.side, height: Self.side)
-                    .saturation(0).brightness(0.1)
-                    .mask(alignment: .bottomLeading) { RoundedRectangle(cornerRadius: 5).frame(width: 66, height: 22).padding(.leading, 5).padding(.bottom, 5) }
+            // Apple's name stays readable on their map, in white like the rest.
+            if isMap, let credit {
+                Image(uiImage: credit).resizable().frame(width: Self.credit.width, height: Self.credit.height)
+                    .position(x: Self.credit.midX, y: Self.credit.midY)
             }
             VStack {
                 HStack { Spacer(); RunLogo(onMap: isMap) }.padding(14)
@@ -107,6 +109,7 @@ struct RunShare: View {
     @State private var photo: UIImage?
     @State private var chosen: PhotosPickerItem?
     @State private var map: UIImage?
+    @State private var credit: UIImage?
     @State private var failed = false
     @AppStorage("run.hideEnds") private var hideEnds = true
     @State private var zoom: CGFloat = 1
@@ -122,7 +125,7 @@ struct RunShare: View {
 
     private var hasMap: Bool { points.count > 1 }
     private var card: RunCard {
-        RunCard(log: log, miles: store.settings.miles, third: third, picture: style == .map ? map : photo, isMap: style == .map, zoom: zoom, shift: shift)
+        RunCard(log: log, miles: store.settings.miles, third: third, picture: style == .map ? map : photo, isMap: style == .map, credit: credit, zoom: zoom, shift: shift)
     }
 
     var body: some View {
@@ -217,6 +220,34 @@ struct RunShare: View {
         return renderer.uiImage
     }
 
+    /// Apple's grey name, lifted off the map and made white. The light map behind it turns clear.
+    private static func whiteName(on map: UIImage) -> UIImage? {
+        let box = RunCard.credit, k = 3
+        let width = Int(box.width) * k, height = Int(box.height) * k
+        var gray = [UInt8](repeating: 255, count: width * height)
+        let drawn = gray.withUnsafeMutableBytes { raw -> Bool in
+            guard let c = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            c.translateBy(x: 0, y: CGFloat(height)); c.scaleBy(x: CGFloat(k), y: -CGFloat(k))
+            UIGraphicsPushContext(c)
+            map.draw(in: CGRect(x: -box.minX, y: -box.minY, width: RunCard.side, height: RunCard.side))
+            UIGraphicsPopContext()
+            return true
+        }
+        guard drawn else { return nil }
+        // White, as strong as the spot was dark.
+        var white = [UInt8](repeating: 0, count: width * height * 4)
+        for i in gray.indices {
+            let strength = UInt8(min(255, max(0, (165 - Int(gray[i])) * 5)))
+            for part in 0..<4 { white[i * 4 + part] = strength }
+        }
+        guard let data = CGDataProvider(data: Data(white) as CFData),
+              let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }
+        return UIImage(cgImage: image, scale: CGFloat(k), orientation: .up)
+    }
+
     /// Asks Apple Maps for a picture of the area, then draws the route on it.
     private func draw() async {
         guard hasMap else { return }
@@ -234,6 +265,7 @@ struct RunShare: View {
         options.mapRect = RouteLook.area(line.isEmpty ? points : line, bottom: 0.3)
         guard let shot = try? await MKMapSnapshotter(options: options).start() else { failed = map == nil; return }
         guard !Task.isCancelled else { return }
+        credit = Self.whiteName(on: shot.image)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
         map = UIGraphicsImageRenderer(size: options.size, format: format).image { context in
