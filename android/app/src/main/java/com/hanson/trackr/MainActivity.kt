@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); Store.now = LocalDateTime.now(); Reminders.refresh(this) }
+    override fun onResume() { super.onResume(); Store.now = LocalDateTime.now(); Reminders.soon(this) }
 
     @Composable
     private fun Root() {

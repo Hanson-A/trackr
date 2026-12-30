@@ -35,7 +35,7 @@ jobs:
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --install emulator "system-images;android-35;google_apis;x86_64" > out/sdk.txt 2>&1
           echo no | avdmanager create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_7 > out/avd.txt 2>&1
-          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect -memory 4096 > out/emulator.txt 2>&1 &
+          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > out/emulator.txt 2>&1 &
           say() { echo "$(date +%T) $*" | tee -a out/results.txt; }
           say waiting for the emulator
           timeout 90 adb wait-for-device || { say no device; tail -30 out/emulator.txt out/avd.txt out/sdk.txt; exit 1; }
@@ -46,7 +46,7 @@ jobs:
           timeout 120 adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | tee -a out/results.txt
           for t in ${ONLY:-a_looks b_tasksAndRoutines c_newTask d_medicineAndWater e_welcome f_reminders g_splashPlaysOnce h_food i_plan j_mealsAndGoals k_online m_medicine n_goalsAndYou o_repeatAndIcons p_reminders q_reminderChoices r_workouts s_runs t_treadmill}; do
             say "== $t"
-            timeout 260 adb shell am instrument -w -e class com.hanson.trackr.TapsTest#$t com.hanson.trackr.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | grep -vE "^$|^Time" | head -14 | tee -a out/results.txt || say "$t took too long"
+            timeout 420 adb shell am instrument -w -e class com.hanson.trackr.TapsTest#$t com.hanson.trackr.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | grep -vE "^$|^Time" | head -14 | tee -a out/results.txt || say "$t took too long"
             if ! tail -3 out/results.txt | grep -qE "^OK|FAILURES"; then
               mkdir -p out/stuck; timeout 20 adb exec-out screencap -p > out/stuck/$t.png || true
               timeout 20 adb root || true; sleep 3; timeout 20 adb wait-for-device

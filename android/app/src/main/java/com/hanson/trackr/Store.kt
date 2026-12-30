@@ -37,7 +37,7 @@ object Store {
     private var demo = false
     private val writer = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    private val remind = Runnable { Reminders.refresh(app) }
+    private val remind = Runnable { Reminders.soon(app) }
 
     val date: LocalDate get() = now.toLocalDate()
     val today: String get() = Day.key(date)

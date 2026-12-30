@@ -13,11 +13,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.serialization.encodeToString
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.concurrent.Executors
 
 /**
  * Reminders come from alarms on the phone itself, so they work offline.
@@ -42,6 +44,14 @@ object Reminders {
     /** What was set last time, as "id" to when. */
     private fun set(context: Context): Map<String, String> =
         saved(context).getString("set", null)?.let { runCatching { json.decodeFromString<Map<String, String>>(it) }.getOrNull() }.orEmpty()
+
+    private val worker = Executors.newSingleThreadExecutor()
+
+    /** The same as [refresh], off the thread that draws the screen, because setting forty alarms takes a moment. */
+    fun soon(context: Context) {
+        val app = context.applicationContext
+        worker.execute { runCatching { refresh(app) }.onFailure { Log.e("Trackr", "Reminders weren't set", it) } }
+    }
 
     /**
      * Shows what has come due and sets what's next. It runs when an alarm goes off, when the app opens, after every change, and after a restart,
