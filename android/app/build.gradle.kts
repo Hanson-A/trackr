@@ -44,7 +44,7 @@ dependencies {
     // Google's barcode scanner screen. It needs no camera permission.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     // The map under a run. The tiles come from OpenFreeMap, which needs no account.
-    implementation("org.maplibre.gl:android-sdk-opengl:13.5.0")
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
