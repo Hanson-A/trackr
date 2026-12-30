@@ -321,27 +321,26 @@ struct NutritionView: View {
                 }
                 if water {
                     let goal = Double(max(1, store.settings.waterTarget))
-                    bottle("Water", Water.progress(waterShown, of: goal)) { watering = true } picture: { WaterBottle(level: waterShown / goal) }
-                        .overlay(alignment: .bottom) {
-                            Text("Log water").font(.subheadline.weight(.semibold)).foregroundStyle(theme.onAction)
-                                .padding(.horizontal, 18).frame(height: 36)
-                                .background(theme.action, in: Capsule())
-                                .overlay { Capsule().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
-                                .offset(y: 46).allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                        .padding(.bottom, 46)
+                    bottle("Water", Water.progress(waterShown, of: goal), button: "Log water") { watering = true } picture: { WaterBottle(level: waterShown / goal) }
                 }
             }
             .padding(.vertical, 4)
         }
     }
 
-    private func bottle<P: View>(_ title: String, _ detail: String, open: @escaping () -> Void, @ViewBuilder picture: () -> P) -> some View {
+    private func bottle<P: View>(_ title: String, _ detail: String, button: String? = nil, open: @escaping () -> Void, @ViewBuilder picture: () -> P) -> some View {
         Button(action: open) {
             VStack(spacing: 10) {
                 Text(title).font(.headline)
                 picture()
                 Text(detail).font(.subheadline).foregroundStyle(theme.secondary).contentTransition(.numericText())
+                // Part of the same tap, so the bottle opens it too.
+                if let button {
+                    Text(button).font(.subheadline.weight(.semibold)).foregroundStyle(theme.onAction)
+                        .padding(.horizontal, 18).frame(height: 38)
+                        .background(theme.action, in: Capsule())
+                        .overlay { Capsule().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
+                }
             }
             .frame(maxWidth: .infinity).contentShape(Rectangle())
         }
