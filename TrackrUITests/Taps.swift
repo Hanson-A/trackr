@@ -921,6 +921,8 @@ final class Taps: XCTestCase {
 
     // MARK: 0.13
 
+    private func look(for thing: XCUIElement) { for _ in 0..<6 where !thing.isHittable { app.swipeUp(velocity: .slow) } }
+
     /// The Runs side, a run from start to finish, and its page.
     func testXRuns() {
         open("-tab", "workouts")
