@@ -79,13 +79,31 @@ enum Reminders {
         center.removePendingNotificationRequests(withIdentifiers: old)
 
         var requests: [UNNotificationRequest] = []
+        var rings: [AlarmBell.Ring] = []
+        // Some alarms may not be allowed. Those come as notifications instead.
+        var spare: [String: [UNNotificationRequest]] = [:]
+
+        /// One reminder on some days of the week, moved earlier if you asked for that.
+        func weekly(_ id: String, _ title: String, _ body: String, _ minutes: Int, _ days: Set<Int>, _ nudge: Nudge?) {
+            let nudge = nudge ?? Nudge()
+            let early = minutes - nudge.before, time = (early + 1440) % 1440
+            // Ten minutes before midnight and five is the day before.
+            let on = early < 0 ? Set(days.map { $0 == 1 ? 7 : $0 - 1 }) : days
+            let text = nudge.before == 0 ? body : ["In \(nudge.before) minutes.", body].filter { !$0.isEmpty }.joined(separator: " ")
+            let plain = on.count == 7 ? [make(id, title, text, clock(time), true)] : on.sorted().map { day in
+                var parts = clock(time)
+                parts.weekday = day
+                return make("\(id)-\(day)", title, text, parts, true)
+            }
+            guard nudge.alarm else { requests += plain; return }
+            rings.append(.init(key: id, title: title, hour: time / 60, minute: time % 60, days: on))
+            spare[id] = plain
+        }
+
         if data.settings.showMedicine {
             for med in data.medicines where med.remind {
-                for time in med.times {
-                    // The medicine's name stays off the Lock Screen on purpose.
-                    requests.append(make("med-\(med.id)-\(time)", "Time for your medicine",
-                                         "Open the app to tick it off.", clock(time), true))
-                }
+                // The medicine's name stays off the Lock Screen on purpose.
+                for time in med.times { weekly("med-\(med.id)-\(time)", "Time for your medicine", "Open the app to tick it off.", time, Set(1...7), med.nudge) }
             }
         }
         if data.settings.showNutrition {
@@ -104,25 +122,24 @@ enum Reminders {
         for item in data.items where item.remind {
             guard let time = item.minutes else { continue }
             if item.routine != nil {
-                guard let days = data.routine(of: item)?.weekdays else { continue }
-                if days.count == 7 {
-                    requests.append(make("item-\(item.id)", item.title, item.note, clock(time), true))
-                } else {
-                    for weekday in days {
-                        var parts = clock(time)
-                        parts.weekday = weekday
-                        requests.append(make("item-\(item.id)-\(weekday)", item.title, item.note, parts, true))
+                guard let days = data.routine(of: item)?.weekdays, !days.isEmpty else { continue }
+                weekly("item-\(item.id)", item.title, item.note, time, days, item.nudge)
+            } else if let day = Day.date(fromKey: item.day), data.done[item.day]?[item.id.uuidString] == nil {
+                let nudge = item.nudge ?? Nudge(), due = Day.date(minutes: time, on: day)
+                let at = due.addingTimeInterval(Double(-60 * nudge.before)), id = "item-\(item.id)"
+                let text = nudge.before == 0 ? item.note : ["In \(nudge.before) minutes.", item.note].filter { !$0.isEmpty }.joined(separator: " ")
+                let plain = make(id, item.title, text, Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at), false)
+                if nudge.alarm {
+                    if at > Date().addingTimeInterval(-3600) {
+                        rings.append(.init(key: id, title: item.title, hour: 0, minute: 0, date: at, started: at <= Date()))
+                        if at > Date() { spare[id] = [plain] }
                     }
-                }
-            } else if let day = Day.date(fromKey: item.day), Day.date(minutes: time, on: day) > Date(),
-                      data.done[item.day]?[item.id.uuidString] == nil {
-                let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute],
-                                                            from: Day.date(minutes: time, on: day))
-                requests.append(make("item-\(item.id)", item.title, item.note, parts, false))
+                } else if at > Date() { requests.append(plain) }
             }
         }
+        for id in await AlarmBell.match(rings) { requests += spare[id] ?? [] }
         // iOS keeps at most 64 pending reminders. Medicine is first in the list, so it always fits.
-        for request in requests.prefix(60) { try? await center.add(request) }
+        for request in requests.sorted(by: { $0.identifier.hasPrefix("med-") && !$1.identifier.hasPrefix("med-") }).prefix(60) { try? await center.add(request) }
     }
 
     static func planText(_ data: AppData, _ weekday: Int) -> String {

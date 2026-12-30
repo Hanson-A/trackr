@@ -77,8 +77,8 @@ extension Store {
         syncFocus()
         let session = data.focus
         Task { await FocusLive.shared.show(session, look: settings.look) }
-        guard let session, !session.isPaused else { return StayAwake.shared.stop() }
-        if settings.focus.keepUpdated { StayAwake.shared.start() } else { StayAwake.shared.stop() }
+        guard let session, !session.isPaused else { return StayAwake.shared.stop("focus") }
+        if settings.focus.keepUpdated { StayAwake.shared.start("focus") } else { StayAwake.shared.stop("focus") }
         focusTimer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0.05, session.end.timeIntervalSinceNow + 0.05)))
             guard !Task.isCancelled else { return }
@@ -141,6 +141,8 @@ enum FocusAlerts {
 @MainActor final class StayAwake: NSObject {
     static let shared = StayAwake()
     private var player: AVAudioPlayer?
+    /// Who needs it: a focus session, a treadmill run, or both.
+    private var users: Set<String> = []
 
     override init() {
         super.init()
@@ -155,7 +157,8 @@ enum FocusAlerts {
         }
     }
 
-    func start() {
+    func start(_ who: String) {
+        users.insert(who)
         guard player == nil else { return }
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
         try? AVAudioSession.sharedInstance().setActive(true)
@@ -164,8 +167,9 @@ enum FocusAlerts {
         player?.play()
     }
 
-    func stop() {
-        guard player != nil else { return }
+    func stop(_ who: String) {
+        users.remove(who)
+        guard users.isEmpty, player != nil else { return }
         player?.stop()
         player = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

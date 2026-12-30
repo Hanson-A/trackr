@@ -114,7 +114,7 @@ final class Store: ObservableObject {
         guard !title.isEmpty else { return }
         // Typed the same as before: it keeps the time, note and priority it had.
         let old = data.knownTasks?.first { $0.id == KnownTask.key(title) }
-        let item = PlanItem(title: title, note: old?.note ?? "", day: today, minutes: old?.minutes, priority: old?.priority)
+        let item = PlanItem(title: title, note: old?.note ?? "", day: today, minutes: old?.minutes, remind: old?.minutes != nil, priority: old?.priority)
         var new = data
         new.items.append(item)
         new.remember(item)

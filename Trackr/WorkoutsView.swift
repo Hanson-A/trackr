@@ -11,18 +11,27 @@ struct WorkoutsView: View {
     @State private var namingFolder = false
     @State private var folderName = ""
     @State private var closed: Set<String> = []
+    @State private var running = Demo.runs || RunEngine.shared.live != nil
 
     var body: some View {
         Page {
-            PageTitle(title: "Workouts")
             if store.settings.showWorkouts {
-                start
-                routines
+                HStack(spacing: 24) { side("Workouts", false); side("Runs", true) }.frame(maxWidth: .infinity)
+            } else {
+                PageTitle(title: "Workouts")
             }
-            if store.settings.showSteps { stepCount }
-            if store.settings.showWorkouts {
-                week
-                records
+            if running && store.settings.showWorkouts {
+                RunsTab()
+            } else {
+                if store.settings.showWorkouts {
+                    start
+                    routines
+                }
+                if store.settings.showSteps { stepCount }
+                if store.settings.showWorkouts {
+                    week
+                    records
+                }
             }
         }
         .sheet(item: $editing) { routine in RoutineSheet(routine: routine).styled(store) }
@@ -42,6 +51,19 @@ struct WorkoutsView: View {
         } message: {
             Text("Workouts you've already logged stay.")
         }
+    }
+
+    /// The two headers. Like Log food and Plan, but the size of a page title.
+    private func side(_ name: String, _ value: Bool) -> some View {
+        let on = running == value
+        return Button { withAnimation(.snappy) { running = value } } label: {
+            Text(name).font(.system(size: 24, weight: .bold)).foregroundStyle(on ? theme.ink : theme.secondary.opacity(0.7))
+                .padding(.bottom, 6)
+                .overlay(alignment: .bottom) { Capsule().fill(theme.ink).frame(height: 3).scaleEffect(x: on ? 1 : 0.01).opacity(on ? 1 : 0) }
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected, .isHeader] : .isHeader)
     }
 
     @ViewBuilder private var start: some View {

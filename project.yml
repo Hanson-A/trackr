@@ -19,8 +19,8 @@ targets:
       path: Trackr/Info.plist
       properties:
         CFBundleDisplayName: Trackr
-        CFBundleShortVersionString: "0.12.0"
-        CFBundleVersion: "13"
+        CFBundleShortVersionString: "0.13.0"
+        CFBundleVersion: "14"
         UILaunchScreen:
           UIColorName: Splash
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -29,7 +29,10 @@ targets:
         NSHealthUpdateUsageDescription: Saves the food, water, weight and workouts you log in Trackr.
         NSCameraUsageDescription: Scans the barcode on food packages.
         NSSupportsLiveActivities: true
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, location]
+        NSLocationWhenInUseUsageDescription: Measures your runs and walks and draws them on a map. Only while one is going.
+        NSAlarmKitUsageDescription: Rings an alarm for the reminders you set to Alarm.
+        NSPhotoLibraryAddUsageDescription: Saves the pictures you share from a run.
         CFBundleURLTypes:
           - CFBundleURLName: com.hanson.trackr
             CFBundleURLSchemes: [trackr]
@@ -54,8 +57,8 @@ targets:
       path: TrackrWidgets/Info.plist
       properties:
         CFBundleDisplayName: Trackr
-        CFBundleShortVersionString: "0.12.0"
-        CFBundleVersion: "13"
+        CFBundleShortVersionString: "0.13.0"
+        CFBundleVersion: "14"
         NSMotionUsageDescription: Counts the steps you walk each day.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

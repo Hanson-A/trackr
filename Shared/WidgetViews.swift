@@ -473,6 +473,45 @@ struct FocusLockView: View {
     }
 }
 
+struct RunLockView: View {
+    var state: RunAttributes.ContentState
+    var theme: Theme
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Icon(state.kind.icon, size: 18)
+                    Text(state.paused == nil ? state.kind.label : "Paused").font(.system(size: 15, weight: .medium))
+                }
+                Text("\(Runs.distance(state.meters, miles: state.miles)) \(Runs.unit(state.miles))").font(.system(size: 34, weight: .bold)).monospacedDigit()
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 2) {
+                RunClock(state: state).font(.system(size: 22, weight: .bold)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 110, alignment: .trailing)
+                Text("\(Runs.paceText(state.pace)) /\(Runs.unit(state.miles))").font(.system(size: 15)).monospacedDigit().foregroundStyle(theme.secondary)
+            }
+            Button(intent: RunToggleIntent()) {
+                Icon(state.paused == nil ? "pause" : "play", size: 18).foregroundStyle(theme.onAction)
+                    .frame(width: 44, height: 44).background(theme.action, in: Circle())
+                    .overlay { Circle().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(state.paused == nil ? "Pause" : "Resume")
+        }
+        .padding(18)
+        .foregroundStyle(theme.ink)
+    }
+}
+
+/// Counts up by itself.
+struct RunClock: View {
+    var state: RunAttributes.ContentState
+    var body: some View {
+        if let paused = state.paused { Text(Runs.time(paused)) }
+        else { Text(timerInterval: state.since...state.since.addingTimeInterval(86400), countsDown: false) }
+    }
+}
+
 /// Counts down by itself, without the app doing anything.
 struct FocusClock: View {
     var state: FocusAttributes.ContentState

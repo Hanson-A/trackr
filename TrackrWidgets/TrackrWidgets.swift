@@ -1,4 +1,5 @@
 import ActivityKit
+import AlarmKit
 import CoreMotion
 import SwiftUI
 import WidgetKit
@@ -12,6 +13,8 @@ struct TrackrWidgets: WidgetBundle {
         WorkoutWidget()
         FocusWidget()
         FocusActivity()
+        RunActivity()
+        SnoozeActivity()
     }
 }
 
@@ -258,6 +261,86 @@ struct FocusActivity: Widget {
                 Icon("timer", size: 16).foregroundStyle(look.action)
             }
             .widgetURL(URL(string: "trackr://focus"))
+        }
+    }
+}
+
+struct RunActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: RunAttributes.self) { context in
+            RunLockCard(state: context.state).widgetURL(URL(string: "trackr://run"))
+        } dynamicIsland: { context in
+            let look = Theme.of(Look(theme: context.state.look.theme, dark: true), phone: true)
+            let state = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(Runs.distance(state.meters, miles: state.miles)) \(Runs.unit(state.miles))").font(.system(size: 24, weight: .bold)).monospacedDigit()
+                        Text(state.paused == nil ? state.kind.label : "Paused").font(.system(size: 13)).foregroundStyle(look.secondary)
+                    }
+                    .padding(.leading, 6)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        RunClock(state: state).font(.system(size: 24, weight: .bold)).monospacedDigit().multilineTextAlignment(.trailing)
+                        Text("\(Runs.paceText(state.pace)) /\(Runs.unit(state.miles))").font(.system(size: 13)).monospacedDigit().foregroundStyle(look.secondary)
+                    }
+                    .frame(maxWidth: 130, alignment: .trailing)
+                }
+            } compactLeading: {
+                Icon(state.kind.icon, size: 18).foregroundStyle(look.action)
+            } compactTrailing: {
+                Text(Runs.distance(state.meters, miles: state.miles)).monospacedDigit().foregroundStyle(look.action)
+            } minimal: {
+                Icon(state.kind.icon, size: 16).foregroundStyle(look.action)
+            }
+            .widgetURL(URL(string: "trackr://run"))
+        }
+    }
+}
+
+private struct RunLockCard: View {
+    @Environment(\.colorScheme) private var scheme
+    var state: RunAttributes.ContentState
+    var body: some View {
+        let theme = Theme.of(state.look, phone: scheme == .dark)
+        RunLockView(state: state, theme: theme).activityBackgroundTint(theme.background).activitySystemActionForegroundColor(theme.ink)
+    }
+}
+
+/// The five minutes after you snooze an alarm.
+struct SnoozeActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: AlarmAttributes<AlarmNote>.self) { context in
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(context.attributes.presentation.alert.title).font(.headline)
+                    Text("Snoozed").font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                SnoozeClock(mode: context.state.mode).font(.system(size: 34, weight: .bold)).monospacedDigit()
+            }
+            .padding(18)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Text(context.attributes.presentation.alert.title).font(.headline).padding(.leading, 6) }
+                DynamicIslandExpandedRegion(.trailing) { SnoozeClock(mode: context.state.mode).font(.title.bold()).monospacedDigit().frame(maxWidth: 110) }
+            } compactLeading: {
+                Icon("alarm", size: 18)
+            } compactTrailing: {
+                SnoozeClock(mode: context.state.mode).monospacedDigit().frame(maxWidth: 46)
+            } minimal: {
+                Icon("alarm", size: 16)
+            }
+        }
+    }
+}
+
+private struct SnoozeClock: View {
+    var mode: AlarmPresentationState.Mode
+    var body: some View {
+        if case .countdown(let left) = mode {
+            Text(timerInterval: Date.now...max(.now, left.fireDate), countsDown: true).multilineTextAlignment(.trailing)
         }
     }
 }

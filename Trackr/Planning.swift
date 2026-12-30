@@ -222,7 +222,7 @@ struct DayRoutineSheet: View {
                 }
                 QuickAdd(prompt: "Add a task", text: $text) { withAnimation(.snappy) { take() } }.padding(.top, 4)
                 KnownRow(text: text, without: tasks.map(\.title)) { old in
-                    tasks.append(PlanItem(title: old.title, note: old.note, day: store.today, minutes: old.minutes, priority: old.priority))
+                    tasks.append(PlanItem(title: old.title, note: old.note, day: store.today, minutes: old.minutes, remind: old.minutes != nil, priority: old.priority))
                     text = ""
                 }
                 .padding(.top, 4)
@@ -247,9 +247,23 @@ struct DayRoutineSheet: View {
             }
             Menu {
                 if item.minutes == nil {
-                    Button("Set a time") { task.wrappedValue.minutes = 9 * 60 }
+                    Button("Set a time") { task.wrappedValue.minutes = 9 * 60; task.wrappedValue.remind = true }
                 } else {
                     Button(item.remind ? "Stop reminding me" : "Remind me") { task.wrappedValue.remind.toggle() }
+                    if item.remind {
+                        Picker("When", selection: Binding(get: { item.nudge?.before ?? 0 }, set: { task.wrappedValue.nudge = Nudge(before: $0, alarm: item.nudge?.alarm ?? false) })) {
+                            ForEach(Nudge.choices, id: \.self) { Text(Nudge.label($0)).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        Picker("How", selection: Binding(get: { item.nudge?.alarm ?? false }, set: { ring in
+                            task.wrappedValue.nudge = Nudge(before: item.nudge?.before ?? 0, alarm: ring)
+                            if ring { Task { _ = await AlarmBell.ask() } }
+                        })) {
+                            Text("Notification").tag(false)
+                            Text("Alarm").tag(true)
+                        }
+                        .pickerStyle(.menu)
+                    }
                     Button("Remove the time") { task.wrappedValue.minutes = nil; task.wrappedValue.remind = false }
                 }
                 Picker("Priority", selection: task.priority) {

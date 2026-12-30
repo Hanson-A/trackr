@@ -7,6 +7,13 @@ enum Demo {
     static let fast = ProcessInfo.processInfo.arguments.contains("-fast")
     /// Lets the widget test tick something while the sample data is in use.
     static let taps = ProcessInfo.processInfo.arguments.contains("-taps")
+    static let runs = ProcessInfo.processInfo.arguments.contains("-runs")
+    /// A loop around Quidi Vidi Lake, for the pictures.
+    static let route: [RoutePoint] = (0...220).map { i in
+        let a = Double(i) / 220 * 2 * .pi, wobble = 1 + 0.06 * sin(a * 5) + 0.03 * cos(a * 11)
+        let x = 0.0098 * cos(a) * wobble, y = 0.0016 * sin(a) * wobble
+        return RoutePoint(lat: 47.5788 + y + x * 0.36, lon: -52.6925 + x, part: 1)
+    }
     static var page: YouPage? { on ? UserDefaults.standard.string(forKey: "page").flatMap(YouPage.init) : nil }
     static var tab: AppTab { AppTab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .today }
     /// Holds the opening animation still at this many seconds, to take its picture.
@@ -44,6 +51,9 @@ enum Demo {
             PlanItem(title: "Read 20 pages", isRoutine: true, weekdays: everyDay, minutes: 1439, routine: evening.id),
             PlanItem(title: "Call the bank", day: Day.add(-1, to: today))
         ]
+        if UserDefaults.standard.string(forKey: "alarm") != nil {
+            d.items.append(PlanItem(title: "Leave for class", minutes: Day.minutes(Date()) + 3))
+        }
         for item in d.items { d.remember(item) }
         for title in ["Get groceries", "Water the plants", "Get groceries"] { d.remember(PlanItem(title: title, day: Day.add(-3, to: today), minutes: 1080)) }
         let med = Medicine(name: "Medicine name", dose: "1 capsule", times: [485, 1438])
@@ -79,6 +89,12 @@ enum Demo {
                 ExerciseLog(name: "Seated Shoulder Press (Machine)", sets: [SetLog(weight: 80, reps: 12, done: true), SetLog(weight: 80, reps: 8, done: true)])
             ]))
         }
+        for (back, kind, km, pace, tread) in [(1, RunKind.walk, 6.87, 739.0, false), (2, .run, 5.02, 348, false), (4, .run, 3.4, 372, true), (6, .walk, 4.1, 702, false)] {
+            let seconds = km * pace, start = Date().addingTimeInterval(Double(-back) * 86400)
+            let hundreds = (1...Int(km * 10)).map { n in Double(n) * pace / 10 * (1 + 0.05 * sin(Double(n) / 6)) }
+            d.runs.append(RunLog(kind: kind, start: start, end: start.addingTimeInterval(seconds), seconds: seconds, meters: km * 1000, steps: Int(km * (kind == .run ? 980 : 1340)),
+                                 calories: Runs.calories(meters: km * 1000, seconds: seconds, kg: 74), treadmill: tread, hundreds: hundreds, counted: tread ? 3250 : nil))
+        }
         // Friendlier sample names for the pictures in the guide.
         if UserDefaults.standard.string(forKey: "guide") != nil {
             d.settings.name = "Sam"
@@ -109,6 +125,8 @@ enum Demo {
     }
     #else
     static let on = false
+    static let runs = false
+    static let route: [RoutePoint] = []
     static let fast = false
     static let taps = false
     static let page: YouPage? = nil

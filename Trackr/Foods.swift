@@ -445,7 +445,9 @@ extension Store {
     func burned(on day: String, steps: Int) -> Int {
         guard settings.addBurned else { return 0 }
         let kg = data.weights.last?.kg ?? 75
-        let walked = settings.showSteps ? Double(steps) / 1000 * kg * 0.57 : 0
+        // Your steps already hold the runs. Without steps, the runs count by themselves.
+        let ran = data.runs.filter { Day.key($0.start) == day }.reduce(0) { $0 + $1.calories }
+        let walked = settings.showSteps ? max(Double(steps) / 1000 * kg * 0.57, Double(ran)) : Double(ran)
         let minutes = data.workouts.filter { Day.key($0.start) == day }.reduce(0) { $0 + $1.lengthInMinutes }
         return Int(((walked + 3.5 * kg * Double(minutes) / 60) / 5).rounded()) * 5
     }

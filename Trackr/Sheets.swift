@@ -192,8 +192,10 @@ struct ItemSheet: View {
                 DatePicker("Day", selection: day, displayedComponents: .date).font(.headline)
             }
             TimeRow(minutes: $item.minutes)
-            if item.minutes != nil { Toggle("Remind me", isOn: $item.remind).font(.headline) }
+            if item.minutes != nil { NudgeRows(remind: $item.remind, nudge: $item.nudge) }
         }
+        // Setting a time is asking to hear about it.
+        .onChange(of: item.minutes) { old, new in if old == nil, new != nil { item.remind = true } }
     }
 
     private func save() {
@@ -258,7 +260,7 @@ struct MedicineSheet: View {
                         .buttonStyle(FlatButton(quiet: true, height: 44))
                 }
             }
-            Toggle("Remind me", isOn: $medicine.remind).font(.headline)
+            NudgeRows(remind: $medicine.remind, nudge: $medicine.nudge)
             Text("Reminders stop if the app's weekly signing lapses, so keep a backup in Apple's Health app.")
                 .font(.footnote).foregroundStyle(theme.secondary)
         }

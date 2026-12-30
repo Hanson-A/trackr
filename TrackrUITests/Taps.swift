@@ -918,4 +918,99 @@ final class Taps: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.buttons["Old push day"].firstMatch.exists)
     }
+
+    // MARK: 0.13
+
+    /// The Runs side, a run from start to finish, and its page.
+    func testXRuns() {
+        open("-tab", "workouts")
+        shot("workouts-tabs")
+        app.buttons["Runs"].firstMatch.tap(); sleep(2)
+        shot("runs")
+        app.buttons["Start run"].firstMatch.tap(); sleep(12)
+        shot("run-going")
+        app.buttons["Pause"].firstMatch.tap(); sleep(2)
+        shot("run-paused")
+        app.buttons["Close, keeps it going"].firstMatch.tap(); sleep(2)
+        shot("run-card")
+        app.buttons["Open"].firstMatch.tap(); sleep(2)
+        app.buttons["Resume"].firstMatch.tap(); sleep(4)
+        XCUIDevice.shared.press(.home); sleep(2)
+        shot("run-island")
+        app.activate(); sleep(2)
+        app.buttons["Finish"].firstMatch.tap(); sleep(1)
+        app.buttons["Finish and save"].firstMatch.tap(); sleep(4)
+        shot("run-done")
+        XCTAssertTrue(app.buttons["Share"].exists)
+        app.swipeUp(); sleep(1)
+        shot("run-done-2")
+    }
+
+    /// A treadmill run, corrected to what the treadmill said.
+    func testXTreadmill() {
+        open("-tab", "workouts", "-runs", "YES", "-theme", "gray-dark")
+        app.buttons["Treadmill"].firstMatch.tap(); sleep(1)
+        shot("treadmill-start")
+        app.buttons["Start run"].firstMatch.tap(); sleep(8)
+        shot("treadmill-going")
+        app.buttons["Finish"].firstMatch.tap(); sleep(1)
+        app.buttons["Finish and save"].firstMatch.tap(); sleep(2)
+        let field = app.textFields["Treadmill distance"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText("1.5")
+        app.buttons["Use this"].firstMatch.tap(); sleep(2)
+        shot("treadmill-fixed")
+        XCTAssertTrue(app.staticTexts["1.50 km"].exists)
+    }
+
+    /// Both pictures, with and without the ends of the route.
+    func testYShare() {
+        open("-tab", "workouts", "-runs", "YES")
+        let run = app.buttons.matching(NSPredicate(format: "label CONTAINS 'walk'")).firstMatch
+        look(for: run); run.tap(); sleep(4)
+        shot("walk")
+        app.swipeUp(); sleep(1); shot("walk-splits"); app.swipeDown(); sleep(1)
+        app.buttons["Share"].firstMatch.tap(); sleep(8)
+        shot("share-map")
+        app.switches["Hide where it starts and ends"].firstMatch.tap(); sleep(6)
+        shot("share-map-full")
+        app.buttons["My photo"].firstMatch.tap(); sleep(1)
+        app.buttons["Calories"].firstMatch.tap()
+        app.buttons["Choose a photo"].firstMatch.tap(); sleep(6)
+        shot("share-picker")
+        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).element(boundBy: 1)
+        if photo.waitForExistence(timeout: 8) { photo.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.6)).tap() }
+        sleep(5)
+        shot("share-photo")
+        let send = app.buttons["Share picture"].firstMatch
+        look(for: send); send.tap(); sleep(5)
+        shot("share-sheet")
+    }
+
+    /// Sets a task to Alarm, leaves the app, and waits for it to ring.
+    func testZAlarm() {
+        open("-alarm", "YES")
+        let task = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Leave for class'")).firstMatch
+        look(for: task); task.tap(); sleep(2)
+        shot("alarm-task")
+        let remind = app.switches["Remind me"].firstMatch
+        look(for: remind); if remind.value as? String != "1" { remind.tap() }
+        sleep(1)
+        let alarm = app.buttons["Alarm"].firstMatch
+        look(for: alarm); alarm.tap(); sleep(2)
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        shot("alarm-ask")
+        for _ in 0..<2 { if board.alerts.buttons["Allow"].waitForExistence(timeout: 4) { board.alerts.buttons["Allow"].tap(); sleep(1) } }
+        shot("alarm-set")
+        let save = app.buttons["Save"].firstMatch
+        look(for: save); save.tap(); sleep(3)
+        XCUIDevice.shared.press(.home)
+        var rang = false
+        for _ in 0..<50 where !rang {
+            sleep(4)
+            rang = board.staticTexts["Leave for class"].exists || board.buttons["Snooze"].exists || board.buttons["Stop"].exists
+        }
+        shot("alarm-ringing")
+        XCTAssertTrue(rang, "the alarm should ring")
+    }
 }

@@ -17,6 +17,8 @@ struct PlanItem: Identifiable, Codable, Equatable {
     var priority: Priority?
     /// The routine that repeats it. Nil means it's just for its day.
     var routine: UUID?
+    /// How early the reminder comes, and if it rings. Nil is a notification at the time.
+    var nudge: Nudge?
 }
 
 /// A task you've added before, so it can go on another day without typing it again.
@@ -58,6 +60,7 @@ struct Medicine: Identifiable, Codable, Equatable {
     var dose = ""
     var times: [Int] = [8 * 60]
     var remind = true
+    var nudge: Nudge?
 }
 
 enum FoodKind: String, Codable, CaseIterable, Identifiable {
@@ -377,6 +380,9 @@ struct AppSettings: Codable, Equatable {
     /// Adds an estimate of what steps and workouts burn to the calorie goal.
     var addBurned = false
     var weightInKg = false
+    /// Runs and walks in miles instead of kilometres.
+    var miles = false
+    var strides = Strides()
     var goalWeight: Double?
     /// Minutes after midnight for each "log your food" reminder.
     var foodReminders: [Int] = []
@@ -531,6 +537,7 @@ struct AppData: Codable, Equatable {
     var folders: [String]?
     var workouts: [WorkoutLog] = []
     var activeWorkout: WorkoutLog?
+    var runs: [RunLog] = []
     /// day -> row key -> when it was ticked
     var done: [String: [String: Date]] = [:]
     /// day -> row key -> new time after tapping Later
@@ -573,7 +580,7 @@ extension AppSettings {
         try read(.calorieGoal, &calorieGoal); try read(.proteinGoal, &proteinGoal)
         try read(.carbsGoal, &carbsGoal); try read(.fatGoal, &fatGoal)
         try read(.waterGoal, &waterGoal); waterMl = try c.decodeIfPresent(Int.self, forKey: .waterMl); try read(.stepGoal, &stepGoal); try read(.restSeconds, &restSeconds)
-        try read(.addBurned, &addBurned); try read(.weightInKg, &weightInKg)
+        try read(.addBurned, &addBurned); try read(.weightInKg, &weightInKg); try read(.miles, &miles); try read(.strides, &strides)
         goalWeight = try c.decodeIfPresent(Double.self, forKey: .goalWeight)
         try read(.foodReminders, &foodReminders); try read(.focus, &focus); try read(.body, &body)
         try read(.planReminder, &planReminder); try read(.planAt, &planAt)
@@ -592,7 +599,7 @@ extension AppData {
         knownTasks = try c.decodeIfPresent([KnownTask].self, forKey: .knownTasks)
         if knownTasks == nil { for item in items.sorted(by: { $0.day < $1.day }) { remember(item) } }
         folders = try c.decodeIfPresent([String].self, forKey: .folders)
-        try read(.workouts, &workouts)
+        try read(.workouts, &workouts); try read(.runs, &runs)
         activeWorkout = try c.decodeIfPresent(WorkoutLog.self, forKey: .activeWorkout)
         try read(.done, &done); try read(.moved, &moved); try read(.water, &water); try read(.settings, &settings)
         try read(.waterDrop, &waterDrop)

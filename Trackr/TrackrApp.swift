@@ -11,6 +11,7 @@ struct TrackrApp: App {
     init() {
         // The Lock Screen buttons can start the app without opening it.
         FocusRemote.run = { await Store.shared.run($0) }
+        RunRemote.toggle = { await RunEngine.shared.toggle() }
         UNUserNotificationCenter.current().delegate = Notices.shared
     }
 
@@ -47,6 +48,7 @@ struct RootView: View {
     @State private var tab = Demo.tab
     @State private var adding = Demo.sheet == "add"
     @State private var typing = false
+    @ObservedObject private var runner = RunEngine.shared
     @State private var training = Demo.sheet == "train"
     private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
@@ -92,6 +94,7 @@ struct RootView: View {
         .preferredColorScheme(store.scheme)
         .sheet(isPresented: $adding) { AddSheet(kind: addKind).styled(store) }
         .fullScreenCover(isPresented: $training) { ActiveWorkoutView().styled(store) }
+        .background { Color.clear.fullScreenCover(isPresented: $runner.showing) { RunScreen().styled(store) } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.easeOut(duration: 0.2)) { typing = false } }
         .onReceive(clock) { store.now = $0 }
@@ -105,6 +108,7 @@ struct RootView: View {
         }
         .onOpenURL { url in
             if url.host() == "plan" { store.planning = true }
+            if url.host() == "run" { adding = false; training = false; runner.showing = runner.live != nil; tab = .workouts }
             if let to = AppTab(rawValue: url.host() ?? ""), tabs.contains(to) { adding = false; tab = to }
         }
         .onChange(of: store.goTo) { _, to in

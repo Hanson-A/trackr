@@ -56,7 +56,7 @@ struct YouView: View {
             }
         }
         .confirmationDialog("Erase everything in the app?", isPresented: $erasing, titleVisibility: .visible) {
-            Button("Erase everything", role: .destructive) { store.data = AppData() }
+            Button("Erase everything", role: .destructive) { store.data = AppData(); Routes.deleteAll() }
         } message: {
             Text("This can't be undone.")
         }
@@ -259,6 +259,13 @@ struct YouView: View {
                     row("Rest between sets", "\(store.settings.restSeconds) s")
                 }
                 .frame(minHeight: 46)
+                Line()
+                HStack {
+                    Text("Run distances in").font(.headline)
+                    Spacer()
+                    Choices(options: [(false, "km"), (true, "miles")], value: $store.data.settings.miles).frame(width: 150)
+                }
+                .frame(minHeight: 52)
             }
             if store.settings.showWorkouts && store.settings.showFocus { Line() }
             if store.settings.showFocus {
@@ -293,7 +300,7 @@ struct YouView: View {
 
     private var backup: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Everything you add stays on this phone, and in Apple Health if you share it. Deleting the app deletes it too.")
+            Text("Everything you add stays on this phone, and in Apple Health if you share it. Deleting the app deletes it too. The export has your runs, but not their maps.")
                 .font(.footnote).foregroundStyle(theme.secondary)
             ShareLink(item: store.backup, preview: SharePreview("Trackr backup")) {
                 Label { Text("Export my data") } icon: { Icon("share", size: 18) }

@@ -26,7 +26,7 @@ final class HealthSync: ObservableObject {
         (.dietarySugar, .gram(), { $0.sugar }), (.dietaryFatSaturated, .gram(), { $0.satFat }),
         (.dietarySodium, .gramUnit(with: .milli), { $0.sodium })
     ]
-    private static let writes: Set<HKSampleType> = Set(food.map { HKQuantityType($0.0) as HKSampleType } + [HKQuantityType(.dietaryWater), HKQuantityType(.bodyMass), HKWorkoutType.workoutType()] as [HKSampleType])
+    private static let writes: Set<HKSampleType> = Set(food.map { HKQuantityType($0.0) as HKSampleType } + [HKQuantityType(.dietaryWater), HKQuantityType(.bodyMass), HKWorkoutType.workoutType(), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.activeEnergyBurned)] as [HKSampleType])
     private static let reads: Set<HKObjectType> = [HKQuantityType(.stepCount), HKQuantityType(.bodyMass)]
 
     /// Shows Apple's own screen, where each kind of data can be switched on or off.
@@ -55,6 +55,7 @@ final class HealthSync: ObservableObject {
         var types: [HKSampleType]
         var samples: [HKQuantitySample] = []
         var workout: WorkoutLog?
+        var run: RunLog?
     }
 
     private func items(_ data: AppData) -> [String: Item] {
@@ -97,7 +98,18 @@ final class HealthSync: ObservableObject {
             out["workout-\(log.id)"] = Item(says: "\(log.start.timeIntervalSince1970) \(end.timeIntervalSince1970) \(log.name)",
                                             types: [HKWorkoutType.workoutType()], workout: log)
         }
+        for run in data.runs where Day.key(run.start) >= from && run.end > run.start {
+            out["run-\(run.id)"] = Item(says: "\(run.start.timeIntervalSince1970) \(run.end.timeIntervalSince1970) \(run.meters) \(run.calories)",
+                                        types: [HKWorkoutType.workoutType(), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.activeEnergyBurned)], run: run)
+        }
         return out
+    }
+
+    /// Distance and calories weren't asked for before there were runs. Apple only shows its screen if something's new.
+    func askForRuns(_ store: Store) async {
+        guard store.settings.health, HKHealthStore.isHealthDataAvailable() else { return }
+        try? await health.requestAuthorization(toShare: Self.writes, read: Self.reads)
+        await sync(store.data)
     }
 
     /// Sends what's new or changed since last time, and removes what you deleted.
@@ -122,6 +134,9 @@ final class HealthSync: ObservableObject {
                 if let log = item.workout {
                     guard health.authorizationStatus(for: HKWorkoutType.workoutType()) == .sharingAuthorized else { continue }
                     try await save(log, key)
+                } else if let run = item.run {
+                    guard health.authorizationStatus(for: HKWorkoutType.workoutType()) == .sharingAuthorized else { continue }
+                    try await save(run, key)
                 } else {
                     guard !allowed.isEmpty else { continue }
                     try await health.save(allowed)
@@ -152,6 +167,29 @@ final class HealthSync: ObservableObject {
         try await builder.beginCollection(at: log.start)
         try await builder.addMetadata([Self.key: key, HKMetadataKeyWorkoutBrandName: log.name])
         try await builder.endCollection(at: end)
+        _ = try await builder.finishWorkout()
+    }
+
+    /// The run with its distance and calories. The map stays in Trackr.
+    private func save(_ run: RunLog, _ key: String) async throws {
+        let kind = HKWorkoutConfiguration()
+        kind.activityType = run.kind == .run ? .running : .walking
+        kind.locationType = run.treadmill ? .indoor : .outdoor
+        let builder = HKWorkoutBuilder(healthStore: health, configuration: kind, device: .local())
+        try await builder.beginCollection(at: run.start)
+        let samples = [(HKQuantityTypeIdentifier.distanceWalkingRunning, HKUnit.meter(), run.meters), (.activeEnergyBurned, .kilocalorie(), Double(run.calories))]
+            .filter { $0.2 > 0 && health.authorizationStatus(for: HKQuantityType($0.0)) == .sharingAuthorized }
+            .map { HKQuantitySample(type: HKQuantityType($0.0), quantity: HKQuantity(unit: $0.1, doubleValue: $0.2), start: run.start, end: run.end, metadata: [Self.key: key]) }
+        if !samples.isEmpty { try await builder.addSamples(samples) }
+        // Pauses count as pauses, so Health shows the same time and pace.
+        let paused = run.end.timeIntervalSince(run.start) - run.seconds
+        if paused > 1 {
+            let stop = run.end.addingTimeInterval(-paused)
+            try await builder.addWorkoutEvents([HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: stop, duration: 0), metadata: nil),
+                                                HKWorkoutEvent(type: .resume, dateInterval: DateInterval(start: run.end, duration: 0), metadata: nil)])
+        }
+        try await builder.addMetadata([Self.key: key, HKMetadataKeyIndoorWorkout: run.treadmill])
+        try await builder.endCollection(at: run.end)
         _ = try await builder.finishWorkout()
     }
 
