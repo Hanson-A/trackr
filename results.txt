@@ -1,0 +1,3 @@
+Test Case '-[TrackrUITests.Taps testYShare]' started.
+Test Case '-[TrackrUITests.Taps testYShare]' passed (129.723 seconds).
+** TEST EXECUTE SUCCEEDED **
