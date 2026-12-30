@@ -46,6 +46,7 @@ struct RootView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var tab = Demo.tab
     @State private var adding = Demo.sheet == "add"
+    @State private var typing = false
     @State private var training = Demo.sheet == "train"
     private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
@@ -79,7 +80,8 @@ struct RootView: View {
                 .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .identity))
                 .animation(.easeOut(duration: 0.25), value: tab)
             BottomBar(tab: $tab, tabs: tabs) { adding = true }
-                .ignoresSafeArea(.keyboard)
+                // Out of the way while you type.
+                .opacity(typing ? 0 : 1).allowsHitTesting(!typing).accessibilityHidden(typing)
                 .sheet(isPresented: $store.planning) { PlanSheet().styled(store) }
         }
         .foregroundStyle(theme.ink)
@@ -90,6 +92,8 @@ struct RootView: View {
         .preferredColorScheme(store.scheme)
         .sheet(isPresented: $adding) { AddSheet(kind: addKind).styled(store) }
         .fullScreenCover(isPresented: $training) { ActiveWorkoutView().styled(store) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.easeOut(duration: 0.2)) { typing = false } }
         .onReceive(clock) { store.now = $0 }
         .onChange(of: phase, initial: true) { _, new in
             guard new == .active else { return }

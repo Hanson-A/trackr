@@ -203,6 +203,8 @@ struct Page<Content: View>: View {
                 .padding(.top, 10)
                 .padding(.bottom, 120)
         }
+        // The number pad has no Done key, so scrolling puts it away.
+        .scrollDismissesKeyboard(.immediately)
         .scrollIndicators(.hidden)
         .background(theme.background)
     }

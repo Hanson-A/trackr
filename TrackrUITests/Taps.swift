@@ -821,6 +821,7 @@ final class Taps: XCTestCase {
         XCTAssertEqual(app.textFields["Fat"].firstMatch.value as? String, "56")
         func look(for thing: XCUIElement) { for _ in 0..<6 where !thing.isHittable { app.swipeUp(velocity: .slow) } }
         let weight = app.textFields["Weight"].firstMatch
+        app.swipeUp(velocity: .slow); sleep(1); shot("goals-weight")
         look(for: weight); weight.tap(); weight.typeText("180")
         app.swipeUp(velocity: .slow); sleep(1)
         shot("goals-activity")

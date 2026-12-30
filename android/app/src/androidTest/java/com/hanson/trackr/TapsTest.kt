@@ -47,6 +47,8 @@ class TapsTest {
     }
     private fun tap(what: BySelector) { find(what).click(); Thread.sleep(900) }
     private fun type(field: String, text: String) { tap(By.desc(field)); phone.executeShellCommand("input text ${text.replace(" ", "%s")}"); Thread.sleep(900) }
+    /** The title of a sheet can say the same as its button, so this takes the lowest one. */
+    private fun last(text: String) { fresh(); phone.findObjects(By.text(text)).maxBy { it.visibleCenter.y }.click(); Thread.sleep(300) }
     private fun hideKeyboard() { if ("mInputShown=true" in phone.executeShellCommand("dumpsys input_method")) { phone.pressBack(); Thread.sleep(500) } }
     private fun reach(what: BySelector): UiObject2 {
         val w = phone.displayWidth; val h = phone.displayHeight
@@ -103,12 +105,12 @@ class TapsTest {
 
     /** Both bottles: tick doses, log water by typing and by picking, go past the goal, then empty it. */
     @Test fun d_medicineAndWater() {
-        open("lemon-light"); tap(By.text("Nutrition")); shot("bottles")
+        open("lemon-light"); tap(By.text("Nutrition")); Thread.sleep(1500); shot("bottles")
         reach(By.descStartsWith("Medication, ")).click(); Thread.sleep(1200); shot("medication")
         tap(By.descStartsWith("Not taken yet")); Thread.sleep(700); shot("taken"); assertTrue(Store.data.doses(Store.date).all { it.isDone }); tap(By.desc("Close")); Thread.sleep(900)
         reach(By.text("Log water")).click(); Thread.sleep(1200); shot("water")
-        tap(By.text("500 ml")); tap(By.text("Log water")); Thread.sleep(400); shot("water-moving"); Thread.sleep(1500); assertTrue(Store.data.water(Store.today) == 1750.0)
-        type("Amount", "600"); hideKeyboard(); tap(By.text("Log water")); Thread.sleep(1800); shot("water-full"); assertTrue(Store.data.water(Store.today) == 2350.0)
+        tap(By.text("500 ml")); last("Log water"); Thread.sleep(400); shot("water-moving"); Thread.sleep(1500); assertTrue(Store.data.water(Store.today) == 1750.0)
+        type("Amount", "600"); hideKeyboard(); last("Log water"); Thread.sleep(1800); shot("water-full"); assertTrue(Store.data.water(Store.today) == 2350.0)
         tap(By.desc("Close")); Thread.sleep(900); find(By.text("2.35 / 2 L")); shot("water-over")
         reach(By.text("Log water")).click(); Thread.sleep(1000); reach(By.text("Empty it")).click(); tap(By.text("Empty")); Thread.sleep(1500); assertTrue(Store.data.water(Store.today) == 0.0); shot("water-empty")
     }
@@ -127,7 +129,7 @@ class TapsTest {
     @Test fun o_repeatAndIcons() {
         open("lemon-light"); tap(By.text("Nutrition")); tap(By.desc("Add")); Thread.sleep(1200); tap(By.text("Plan")); tap(By.desc("Add Apple")); Thread.sleep(600); hideKeyboard()
         reach(By.text("Repeat this plan")).click(); Thread.sleep(1200); shot("repeat-1")
-        tap(By.desc("Take turns with a second week")); Thread.sleep(600); reach(By.desc("Add to Lunch")).click(); Thread.sleep(1300); shot("repeat-pick"); tap(By.descStartsWith("Add ").clickable(true)); tap(By.desc("Close")); Thread.sleep(1200); shot("repeat-2")
+        tap(By.desc("Take turns with a second week")); Thread.sleep(600); reach(By.desc("Add to Lunch")).click(); Thread.sleep(1300); shot("repeat-pick"); tap(By.desc("Add Apple")); Thread.sleep(500); tap(By.desc("Close")); Thread.sleep(1200); shot("repeat-2")
         reach(By.text("Plan 4 weeks")).click(); Thread.sleep(1500); shot("repeat-saved"); val plan = Store.data.foodPlans.single()
         assertTrue(plan.second!!.isNotEmpty() && Store.data.plannedFoods.count { it.planID == plan.id } >= 28)
         search("oreo"); Thread.sleep(7000); shot("brands")

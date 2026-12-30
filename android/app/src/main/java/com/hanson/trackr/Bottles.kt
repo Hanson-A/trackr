@@ -133,9 +133,9 @@ fun Bottles(day: String) {
 private fun Bottle(title: String, detail: String, open: () -> Unit, modifier: Modifier, button: String? = null, picture: @Composable () -> Unit) =
     Column(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         Column(Modifier.fillMaxWidth().tap("$title, $detail", action = open), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-            T(title, Type.section); picture(); T(detail, Type.headline)
+            T(title, Type.headline); picture(); T(detail, Type.sub, LocalTheme.current.secondary)
         }
-        if (button != null) FlatButton(button, Modifier.fillMaxWidth(), "plus", quiet = true, height = 42.dp, action = open)
+        if (button != null) FlatButton(button, Modifier.width(124.dp), height = 40.dp, action = open)
     }
 
 // Medication

@@ -7,7 +7,7 @@ enum FoodIcons {
 
     /// The first line that fits wins, so whole dishes come before what's in them.
     private static let rules: [(String, [String])] = [
-        ("bowl", ["stir fry"]), ("chocolate", ["coffee crisp"]),
+        ("bowl", ["stir fry"]), ("icecream", ["blizzard", "mcflurry", "ice cream"]), ("chocolate", ["coffee crisp"]),
         ("cookie", ["chocolate chip cookie", "cookie", "oreo", "biscuit", "cracker", "arrowroot"]),
         ("milk", ["chocolate milk", "almond milk", "oat milk", "soy milk", "coconut milk", "lactose free milk"]),
         ("icecream", ["ice cream", "gelato", "popsicle", "blizzard", "mcflurry", "sundae", "sorbet", "drumstick cone", "frozen yogurt"]),

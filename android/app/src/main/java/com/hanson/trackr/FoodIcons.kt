@@ -15,6 +15,7 @@ object FoodIcons {
     /** The first line that fits wins, so whole dishes come before what's in them. */
     private val rules = listOf(
         "bowl" to listOf("stir fry"),
+        "icecream" to listOf("blizzard", "mcflurry", "ice cream"),
         "chocolate" to listOf("coffee crisp"),
         "cookie" to listOf("chocolate chip cookie", "cookie", "oreo", "biscuit", "cracker", "arrowroot"),
         "milk" to listOf("chocolate milk", "almond milk", "oat milk", "soy milk", "coconut milk", "lactose free milk"),
