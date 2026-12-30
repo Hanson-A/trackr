@@ -390,7 +390,7 @@ final class Taps: XCTestCase {
     }
 
     func testKHealth() {
-        open("-tab", "you")
+        open("-tab", "you", "-page", "health")
         for _ in 0..<6 where !app.switches["Share with Apple Health"].isHittable { app.swipeUp() }
         shot("health-off")
         app.switches["Share with Apple Health"].tap()
@@ -669,8 +669,7 @@ final class Taps: XCTestCase {
     func testOMatchPhone() {
         phone("light")
         defer { phone("light") }
-        open("-tab", "you", "-theme", "plain-phone")
-        app.swipeUp()
+        open("-tab", "you", "-page", "colours", "-theme", "plain-phone")
         sleep(1)
         shot("phone-light")
         XCTAssertTrue(app.buttons["Match phone"].isSelected)
@@ -737,8 +736,7 @@ final class Taps: XCTestCase {
                 shot("food-\(id)-\(side)")
             }
         }
-        open("-tab", "you", "-theme", "plain-light")
-        app.swipeUp()
+        open("-tab", "you", "-page", "colours", "-theme", "plain-light")
         sleep(1)
         shot("switch-1")
         app.buttons["Dark"].firstMatch.tap()
@@ -774,8 +772,7 @@ final class Taps: XCTestCase {
             open("-tab", "nutrition", "-theme", theme); shot("nutrition-" + theme)
         }
         open("-tab", "focus", "-theme", "ember-dark"); shot("focus-ember")
-        open("-tab", "you", "-theme", "ember-dark")
-        app.swipeUp()
+        open("-tab", "you", "-page", "colours", "-theme", "ember-dark")
         sleep(1)
         shot("you-themes")
         app.swipeUp(); app.swipeUp()
@@ -783,20 +780,107 @@ final class Taps: XCTestCase {
         shot("you-extras")
     }
 
+    /// Nutrition only shows the goals. Editing opens the page on You.
     func testFGoals() {
         open("-tab", "nutrition")
         app.swipeUp(); app.swipeUp()
         app.buttons["Goals"].tap()
         sleep(1)
         shot("goals")
-        app.swipeUp()
-        sleep(1)
-        shot("goals-bottom")
-        app.buttons["Close"].firstMatch.tap()
-        app.buttons["Add"].firstMatch.tap()
-        app.buttons["Task"].tap()
-        sleep(1)
-        shot("task-form")
+        XCTAssertEqual(app.textFields.matching(NSPredicate(format: "label == 'Calories'")).count, 0, "nothing to edit here")
+        app.buttons["Edit goals"].tap()
+        sleep(2)
+        shot("goals-page")
+        let kcal = app.textFields["Calories"].firstMatch
+        XCTAssertTrue(kcal.waitForExistence(timeout: 4), "it lands on the goals page")
+        kcal.tap(); kcal.typeText("1800")
+        app.textFields["Protein"].firstMatch.tap(); sleep(1)
+        shot("goals-own")
+        app.buttons["Keep protein, fit carbs and fat"].tap(); sleep(1)
+        XCTAssertEqual(app.textFields["Fat"].firstMatch.value as? String, "56")
+        func look(for thing: XCUIElement) { for _ in 0..<6 where !thing.isHittable { app.swipeUp(velocity: .slow) } }
+        let weight = app.textFields["Weight"].firstMatch
+        look(for: weight); weight.tap(); weight.typeText("180")
+        app.swipeUp(velocity: .slow); sleep(1)
+        shot("goals-activity")
+        let lose = app.buttons["Lose weight"].firstMatch
+        look(for: lose); lose.tap(); sleep(1)
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition: 1); sleep(1)
+        shot("goals-pace")
+        XCTAssertTrue(app.staticTexts["Lose 2 lb a week"].exists, "2 lb is the most")
+        let use = app.buttons["Use these goals"].firstMatch
+        look(for: use)
+        shot("goals-suggested")
+        use.tap(); sleep(1)
+        XCTAssertTrue(app.buttons["Using these goals"].exists)
+        app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        shot("you-list")
+        XCTAssertTrue(app.switches["Medicine"].exists, "the switches stay on You")
+    }
+
+    /// Two weeks that take turns, and changing one day leaves the plan alone.
+    func testURepeat() {
+        open("-tab", "nutrition", "-guide", "yes")
+        app.buttons["Add"].firstMatch.tap(); sleep(1)
+        app.buttons["Plan"].tap(); sleep(1)
+        app.buttons["Repeat this plan"].tap(); sleep(1)
+        shot("repeat")
+        XCTAssertTrue(app.buttons["Remove Eggs and toast"].exists, "it starts with what was planned")
+        app.switches["Take turns with a second week"].firstMatch.tap(); sleep(1)
+        XCTAssertFalse(app.buttons["Plan 4 weeks"].isEnabled, "week 2 needs food first")
+        let add = app.buttons.matching(identifier: "Add to Breakfast").allElementsBoundByIndex.last { $0.isHittable }
+        add?.tap(); sleep(1)
+        let search = app.textFields.matching(identifier: "Search foods").allElementsBoundByIndex.last { $0.isHittable }
+        search?.tap(); search?.typeText("white bread"); sleep(2)
+        app.buttons.matching(identifier: "Add White bread").allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(1)
+        app.buttons["Done, 1 added"].tap(); sleep(1)
+        shot("repeat-week2")
+        let save = app.buttons["Plan 4 weeks"].firstMatch
+        for _ in 0..<4 where !save.isHittable { app.swipeUp() }
+        save.tap(); sleep(2)
+        shot("repeat-saved")
+        XCTAssertTrue(starting("Two weeks taking turns").exists)
+        app.buttons["Close"].firstMatch.tap(); sleep(1)
+        func ahead(_ days: Int) { for _ in 0..<days { app.buttons["Day after"].tap(); usleep(500_000) } }
+        func has(_ food: String) -> Bool { app.buttons["Options for \(food)"].exists }
+        ahead(1); XCTAssertTrue(has("Eggs and toast")); XCTAssertFalse(has("White bread"))
+        app.swipeUp(); sleep(1)
+        app.buttons["Options for Eggs and toast"].tap(); sleep(1); app.buttons["Remove"].tap(); sleep(1)
+        XCTAssertFalse(has("Eggs and toast"))
+        app.swipeDown(); app.swipeDown(); sleep(1)
+        ahead(1); XCTAssertTrue(has("Eggs and toast"), "only that one day changed")
+        ahead(6); XCTAssertTrue(has("White bread"), "week 2"); XCTAssertFalse(has("Eggs and toast"))
+        shot("repeat-day8")
+        ahead(7); XCTAssertTrue(has("Eggs and toast"), "back to week 1")
+    }
+
+    /// Brands turn up by themselves, with icons that fit, and an icon can be changed.
+    func testVBrands() {
+        open("-tab", "nutrition")
+        app.buttons["Add"].firstMatch.tap(); sleep(1)
+        let search = app.textFields["Search foods"].firstMatch
+        search.tap(); search.typeText("pepsi zero"); sleep(9)
+        shot("brands-pepsi")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'pepsi' AND label BEGINSWITH 'Add '")).firstMatch.exists)
+        for food in ["oreo", "egg"] { app.buttons["Clear search"].tap(); search.tap(); search.typeText(food); sleep(9); shot("brands-" + food) }
+        app.buttons["Clear search"].tap(); search.tap(); search.typeText("banana"); sleep(2)
+        starting("Banana").tap(); sleep(1)
+        app.buttons["Change the icon"].tap(); sleep(1)
+        shot("icon-picker")
+        app.buttons["Cookie icon"].tap(); sleep(1)
+        shot("icon-changed")
+        app.buttons["Change the icon"].tap(); sleep(1)
+        XCTAssertTrue(app.buttons["Cookie icon"].isSelected)
+    }
+
+    func testWYouPages() {
+        open("-tab", "you", "-guide", "yes"); shot("you")
+        app.swipeUp(); sleep(1); shot("you-bottom")
+        for page in ["Colours", "Reminders", "Apple Health", "Workouts and focus", "Your data", "About Trackr"] {
+            for _ in 0..<3 where !starting(page).isHittable { app.swipeUp() }
+            starting(page).tap(); sleep(1); shot("you-" + page.lowercased().replacingOccurrences(of: " ", with: "-"))
+            app.navigationBars.buttons.firstMatch.tap(); sleep(1)
+        }
     }
 
     func testHOldDataSurvives() {

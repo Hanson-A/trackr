@@ -111,6 +111,7 @@ enum Demo {
     static let on = false
     static let fast = false
     static let taps = false
+    static let page: YouPage? = nil
     static var tab: AppTab { .today }
     static let splash: Double? = nil
     static var sheet: String { "" }
