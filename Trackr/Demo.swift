@@ -66,7 +66,7 @@ enum Demo {
             d.focusLog.append(FocusLog(day: Day.add(-back, to: today), end: Date(), minutes: minutes, title: "Study session"))
         }
         d.settings.focus.rounds = 4
-        d.water[today] = 5
+        d.waterLog[today] = [Sip(ml: 500, at: .now.addingTimeInterval(-9000)), Sip(ml: 750, at: .now.addingTimeInterval(-3000))]
         let push = WorkoutRoutine(name: "Full Body", exercises: ["Chest Press (Machine)", "Seated Shoulder Press (Machine)",
                                   "Preacher Curl (Machine)", "Leg Press (Machine)"].map { Exercise(name: $0, sets: 2, rest: 0) },
                                   weekdays: everyDay, minutes: 1435)

@@ -38,18 +38,31 @@ final class Taps: XCTestCase {
         shot("nutrition")
     }
 
+    /// Ticks a dose on the Medication page, then logs water past the goal.
     func test2Nutrition() {
         open("-tab", "nutrition")
-        app.buttons["Not taken yet"].firstMatch.tap()
-        sleep(1)
-        app.buttons["Cup 6, empty"].tap()
-        sleep(1)
-        app.buttons["Cup 8, empty"].tap()
-        sleep(2)
-        XCTAssertTrue(app.buttons["Cup 8, full"].exists)
-        XCTAssertEqual(app.buttons["Cup 8, full"].value as? String, "2 L")
-        XCTAssertFalse(app.buttons["Not taken yet"].exists)
+        shot("bottles")
+        XCTAssertEqual(app.buttons["Water"].firstMatch.value as? String, "1.25 / 2 L")
+        app.buttons["Medication"].firstMatch.tap(); sleep(1)
+        shot("medication")
+        let dose = starting("Medicine name at 11")
+        XCTAssertEqual(dose.value as? String, "Not taken yet")
+        dose.tap(); sleep(1)
+        XCTAssertEqual(dose.value as? String, "Taken")
+        app.buttons["Close"].firstMatch.tap(); sleep(1)
+        XCTAssertEqual(app.buttons["Medication"].firstMatch.value as? String, "All taken")
+        app.buttons["Water"].firstMatch.tap(); sleep(1)
+        shot("water")
+        let amount = app.textFields["Amount"].firstMatch
+        amount.tap(); amount.typeText("330")
+        app.buttons["Log 330 ml"].tap(); sleep(2)
+        shot("water-exact")
+        XCTAssertTrue(app.staticTexts["1.58 L of 2 L"].exists)
+        app.buttons["750"].tap(); app.buttons["Log 750 ml"].tap(); sleep(2)
+        shot("water-over")
+        app.buttons["Close"].firstMatch.tap(); sleep(2)
         shot("nutrition-ticked")
+        XCTAssertEqual(app.buttons["Water"].firstMatch.value as? String, "2.33 / 2 L", "it keeps counting past the goal")
     }
 
     func test3Workout() {
@@ -410,7 +423,8 @@ final class Taps: XCTestCase {
     /// Holds a pill to change it, uses the list on the add page, then deletes it.
     func testTMedicine() {
         open("-tab", "nutrition")
-        let pill = starting("Medicine at 8")
+        app.buttons["Medication"].firstMatch.tap(); sleep(1)
+        let pill = app.buttons["Medicine name, 1 capsule"].firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 4))
         pill.press(forDuration: 1.2); sleep(1)
         shot("med-hold")
@@ -420,8 +434,9 @@ final class Taps: XCTestCase {
         dose.tap(); dose.typeText(" twice")
         app.buttons["Remove time 2"].tap()
         app.buttons["Save"].firstMatch.tap(); sleep(2)
-        XCTAssertFalse(starting("Medicine at 11").exists, "its second time is gone")
-        XCTAssertTrue(app.buttons["Taken"].firstMatch.exists, "the dose already taken stays taken")
+        XCTAssertFalse(starting("Medicine name at 11").exists, "its second time is gone")
+        XCTAssertTrue(starting("Medicine name at 8").value as? String == "Taken", "the dose already taken stays taken")
+        app.buttons["Close"].firstMatch.tap(); sleep(1)
         app.buttons["Add"].firstMatch.tap(); sleep(1)
         app.buttons["Medicine"].firstMatch.tap(); sleep(1)
         shot("med-list")
@@ -440,7 +455,7 @@ final class Taps: XCTestCase {
         XCTAssertFalse(app.buttons["Options for Medicine name plus"].exists)
         shot("med-empty")
         app.swipeDown(velocity: .fast); sleep(1)
-        XCTAssertFalse(app.buttons["Taken"].exists, "no pill left")
+        XCTAssertEqual(app.buttons["Medication"].firstMatch.value as? String, "Add yours", "nothing left")
     }
 
     func testSGuideMore() {
@@ -888,7 +903,7 @@ final class Taps: XCTestCase {
         XCTAssertTrue(app.staticTexts["Old routine"].exists)
         app.tabBars.buttons["Nutrition"].tap()
         sleep(1)
-        XCTAssertTrue(app.buttons["Cup 3, full"].exists)
+        XCTAssertEqual(app.buttons["Water"].firstMatch.value as? String, "0.75 / 2 L")
         app.swipeUp()
         XCTAssertTrue(app.staticTexts["Old lunch"].exists)
         shot("old-nutrition")

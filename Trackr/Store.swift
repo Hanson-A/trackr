@@ -155,23 +155,6 @@ final class Store: ObservableObject {
         }
     }
 
-    // MARK: Food and water
-
-    func cups(on day: String) -> Int { data.water[day] ?? 0 }
-
-    /// Millilitres in one drop.
-    func dropSize(on day: String) -> Double {
-        let now = Double(settings.waterTarget) / Double(Water.drops)
-        return day == today ? now : data.waterDrop[day] ?? now
-    }
-
-    /// Tapping the last filled cup empties it, any other cup fills up to there.
-    func tapCup(_ index: Int, on day: String) {
-        // Today follows the goal. Older days keep the size they were logged with.
-        if day == today || data.waterDrop[day] == nil { data.waterDrop[day] = dropSize(on: day) }
-        data.water[day] = cups(on: day) == index + 1 ? index : index + 1
-    }
-
     // MARK: Workouts
 
     func start(_ routine: WorkoutRoutine?) {

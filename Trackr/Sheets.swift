@@ -219,6 +219,8 @@ struct MedicineSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
     @State var medicine: Medicine
+    /// The add page lists what's there already, unless you came from that list.
+    var showsList = true
 
     private var exists: Bool { store.data.medicines.contains { $0.id == medicine.id } }
 
@@ -231,7 +233,7 @@ struct MedicineSheet: View {
         SheetFrame(title: exists ? "Edit medicine" : "New medicine", saveLabel: exists ? "Save" : "Add medicine",
                    canSave: !trimmed(medicine.name).isEmpty,
                    save: save, delete: exists ? { store.data.medicines.removeAll { $0.id == medicine.id } } : nil) {
-            if !exists && !store.data.medicines.isEmpty {
+            if showsList && !exists && !store.data.medicines.isEmpty {
                 MedicineList()
                 Text("Add another").font(.title3.bold()).accessibilityAddTraits(.isHeader)
             }

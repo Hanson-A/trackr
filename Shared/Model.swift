@@ -226,7 +226,14 @@ struct Portion: Codable, Equatable, Hashable {
 
 /// Always eight drops. What each one holds comes from the goal.
 enum Water {
+    /// Water used to be logged in eight drops. Only read to move old files over.
     static let drops = 8
+
+    /// "1.25 / 2 L", and it keeps counting past the goal.
+    static func progress(_ ml: Double, of goal: Double) -> String {
+        func litres(_ x: Double) -> String { (x / 1000).formatted(.number.precision(.fractionLength(0...2))) }
+        return "\(litres(ml)) / \(litres(goal)) L"
+    }
 
     /// "750 ml", "1.25 L"
     static func text(_ ml: Double) -> String {
@@ -469,6 +476,13 @@ struct BodyInfo: Codable, Equatable {
     }
 }
 
+/// Water you drank. Amounts from before 0.12 have no time.
+struct Sip: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var ml: Double
+    var at: Date?
+}
+
 /// A week of food that repeats, or two that take turns.
 struct FoodPlan: Identifiable, Codable, Equatable {
     /// One food in a plan, on every day or on one weekday (1 is Sunday).
@@ -521,7 +535,9 @@ struct AppData: Codable, Equatable {
     var done: [String: [String: Date]] = [:]
     /// day -> row key -> new time after tapping Later
     var moved: [String: [String: Int]] = [:]
-    /// day -> full drops, out of eight
+    /// day -> each amount of water
+    var waterLog: [String: [Sip]] = [:]
+    /// day -> full drops, out of eight. From before 0.12, and empty once moved over.
     var water: [String: Int] = [:]
     /// day -> millilitres in one drop, so changing the goal doesn't rewrite older days
     var waterDrop: [String: Double] = [:]
@@ -588,6 +604,12 @@ extension AppData {
                 waterDrop[day] = Double(goal * 250) / Double(Water.drops)
             }
         }
+        try read(.waterLog, &waterLog)
+        for (day, drops) in water where drops > 0 && waterLog[day] == nil {
+            let size = day == Day.key(Date()) ? Double(settings.waterTarget) / Double(Water.drops) : waterDrop[day] ?? Double(settings.waterTarget) / Double(Water.drops)
+            waterLog[day] = [Sip(ml: (Double(drops) * size).rounded())]
+        }
+        water = [:]; waterDrop = [:]
         try read(.savedFoods, &savedFoods); try read(.savedMeals, &savedMeals); try read(.weights, &weights); try read(.steps, &steps)
         focus = try c.decodeIfPresent(FocusSession.self, forKey: .focus)
         try read(.focusLog, &focusLog)
@@ -813,6 +835,9 @@ extension AppData {
     }
 
     private mutating func clear(_ plan: UUID, from day: String) { plannedFoods.removeAll { $0.planID == plan && $0.day >= day } }
+
+    /// Millilitres so far.
+    func water(on day: String) -> Double { waterLog[day, default: []].reduce(0) { $0 + $1.ml } }
 
     func planned(on day: String) -> Nutrients {
         plannedFoods.filter { $0.day == day }.reduce(Nutrients()) { $0 + $1.nutrients }

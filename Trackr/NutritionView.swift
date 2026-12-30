@@ -5,10 +5,10 @@ struct NutritionView: View {
     @EnvironmentObject private var steps: StepCounter
     @Environment(\.theme) private var theme
     @State private var food: FoodEntry? = nil
-    @State private var shown: DayRow? = nil
     @State private var filled = 0.0
-    @State private var cupsBefore = 0
-    @State private var goalHits = 0
+    @State private var waterShown = 0.0
+    @State private var watering = false
+    @State private var medicating = false
     @State private var picking: Meal? = nil
     /// A planned food being replaced with what you really had.
     @State private var swapping: FoodEntry? = nil
@@ -18,8 +18,6 @@ struct NutritionView: View {
     @State private var goals = false
     @State private var weighing = false
     @State private var choosingDay = false
-    @State private var changing: Medicine? = nil
-    @State private var deleting: Medicine? = nil
     @State private var showLeft = false
     @State private var burned = 0
 
@@ -35,8 +33,7 @@ struct NutritionView: View {
                 ring
                 macros
             }
-            if store.settings.showMedicine && isToday { medicine }
-            if store.settings.showWater && !isAhead { water }
+            bottles
             if store.settings.showNutrition {
                 diary
                 tools
@@ -50,8 +47,10 @@ struct NutritionView: View {
         }
         .sheet(item: $picking) { meal in FoodPicker(day: day, meal: meal).styled(store) }
         .sheet(item: $saving) { meal in MealEditor(meal: meal).styled(store) }
-        .sheet(item: $changing) { medicine in MedicineSheet(medicine: medicine).styled(store) }
-        .deletes($deleting, store)
+        .sheet(isPresented: $medicating) { MedicationSheet().styled(store) }
+        .sheet(isPresented: $watering, onDismiss: fillBottle) { WaterSheet(day: day).styled(store) }
+        .onAppear(perform: fillBottle)
+        .onChange(of: store.data.water(on: day)) { fillBottle() }
         .sheet(isPresented: $stats) { FoodStats().styled(store) }
         .sheet(isPresented: $goals) { GoalsGlance().styled(store) }
         .sheet(item: $icon) { IconPicker(choice: $0).styled(store) }
@@ -308,193 +307,43 @@ struct NutritionView: View {
         .accessibilityLabel("\(name), \(value) of \(goal) grams")
     }
 
-    // MARK: Medicine. The pill says what it is, the check logs it.
+    // MARK: Medication and water. Each bottle opens its page.
 
-    @ViewBuilder private var medicine: some View {
-        let doses = store.doses
-        if !doses.isEmpty {
-            // Rows of three, centred like the design.
-            let starts = Array(stride(from: 0, to: doses.count, by: 3))
-            VStack(spacing: 16) {
-                ForEach(starts, id: \.self) { start in
-                    HStack(spacing: 40) {
-                        ForEach(doses[start..<min(start + 3, doses.count)]) { dose in pill(dose) }
+    @ViewBuilder private var bottles: some View {
+        let medicine = store.settings.showMedicine && isToday, water = store.settings.showWater && !isAhead
+        if medicine || water {
+            HStack(alignment: .top, spacing: 12) {
+                if medicine {
+                    let doses = store.doses, taken = doses.filter(\.isDone).count
+                    bottle("Medication", doses.isEmpty ? "Add yours" : taken == doses.count ? "All taken" : "\(taken) of \(doses.count) taken") { medicating = true } picture: {
+                        PillBottle()
                     }
                 }
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 2)
-        }
-    }
-
-    private func pill(_ dose: DayRow) -> some View {
-        PillDose(done: dose.isDone, time: Day.time(dose.minutes ?? 0), isShown: isShown(dose)) {
-            shown = dose
-        } log: {
-            store.toggle(dose)
-        } edit: {
-            changing = medicine(of: dose)
-        } delete: {
-            deleting = medicine(of: dose)
-        } details: {
-            details(dose)
-        }
-    }
-
-    private func medicine(of dose: DayRow) -> Medicine? {
-        guard case .medicine(let id) = dose.source else { return nil }
-        return store.data.medicines.first { $0.id == id }
-    }
-
-    private func isShown(_ dose: DayRow) -> Binding<Bool> {
-        Binding(get: { shown?.id == dose.id }, set: { if !$0 { shown = nil } })
-    }
-
-    private func details(_ dose: DayRow) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(dose.title).font(.headline)
-            if !dose.note.isEmpty { Text(dose.note).font(.footnote) }
-            Text(dose.doneAt.map { "Taken at " + $0.formatted(date: .omitted, time: .shortened) }
-                 ?? "Due at " + Day.time(dose.minutes ?? 0))
-                .font(.footnote)
-                .foregroundStyle(theme.secondary)
-        }
-        .foregroundStyle(theme.ink)
-        .padding(16)
-        .presentationCompactAdaptation(.popover)
-    }
-
-    // MARK: Water
-
-    private var water: some View {
-        let count = Water.drops, size = store.dropSize(on: day)
-        return HStack(spacing: 0) {
-            ForEach(0..<count, id: \.self) { i in
-                Button { tapCup(i, of: count) } label: {
-                    // Several at once fill one after the other.
-                    VStack(spacing: 4) {
-                        Drop(full: i < store.cups(on: day), delay: Double(max(0, i - cupsBefore)) * 0.07, wave: goalHits, place: i)
-                        // Adds up from left to right, so the last full drop says how much you've had.
-                        Text(Water.text(Double(i + 1) * size)).font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(i < store.cups(on: day) ? theme.ink : theme.secondary)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .contentShape(Rectangle())
+                if water {
+                    let goal = Double(max(1, store.settings.waterTarget))
+                    bottle("Water", Water.progress(waterShown, of: goal)) { watering = true } picture: { WaterBottle(level: waterShown / goal) }
                 }
-                .buttonStyle(Press(scale: 0.8))
-                .accessibilityLabel("Cup \(i + 1), \(i < store.cups(on: day) ? "full" : "empty")")
-                .accessibilityValue(Water.text(Double(i + 1) * size))
             }
+            .padding(.vertical, 4)
         }
     }
 
-    private func tapCup(_ i: Int, of count: Int) {
-        cupsBefore = store.cups(on: day)
-        store.tapCup(i, on: day)
-        guard store.cups(on: day) > cupsBefore else {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            return
-        }
-        if store.cups(on: day) >= count {
-            goalHits += 1
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
-        } else {
-            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-        }
-    }
-}
-
-/// The pill says which medicine it is, the check under it logs it.
-struct PillDose<Details: View>: View {
-    @Environment(\.theme) private var theme
-    var done: Bool
-    var time: String
-    @Binding var isShown: Bool
-    var show: () -> Void
-    var log: () -> Void
-    var edit: () -> Void
-    var delete: () -> Void
-    @ViewBuilder var details: Details
-    @State private var takes = 0
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Button(action: show) {
-                Icon("pill", size: 42).hop(takes, height: 10, tilt: 16).frame(width: 60, height: 44).contentShape(Rectangle())
+    private func bottle<P: View>(_ title: String, _ detail: String, open: @escaping () -> Void, @ViewBuilder picture: () -> P) -> some View {
+        Button(action: open) {
+            VStack(spacing: 10) {
+                Text(title).font(.headline)
+                picture()
+                Text(detail).font(.subheadline).foregroundStyle(theme.secondary).contentTransition(.numericText())
             }
-            .buttonStyle(Press())
-            .accessibilityLabel("Medicine at \(time)")
-            .accessibilityHint("Shows which medicine it is")
-            .contextMenu {
-                Button("Edit dose and times", action: edit)
-                Button("Delete", role: .destructive, action: delete)
-            }
-            .popover(isPresented: $isShown) { details }
-            Button {
-                if !done { takes += 1 }
-                log()
-                UIImpactFeedbackGenerator(style: done ? .light : .medium).impactOccurred()
-            } label: {
-                ZStack {
-                    CheckShape()
-                        .stroke(theme.notTaken, style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round))
-                    CheckShape().trim(from: 0, to: done ? 1 : 0)
-                        .stroke(theme.taken, style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round))
-                        .opacity(done ? 1 : 0)
-                        .animation(.spring(duration: 0.45, bounce: 0.2).delay(done ? 0.08 : 0), value: done)
-                }
-                .frame(width: 20, height: 17)
-                .hop(takes, height: 4)
-                .background { Burst(trigger: takes, color: theme.taken, radius: 32, dots: 10) }
-                .frame(width: 60, height: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(Press())
-            .accessibilityLabel(done ? "Taken" : "Not taken yet")
-            .accessibilityHint("Logs it as taken")
+            .frame(maxWidth: .infinity).contentShape(Rectangle())
         }
+        .buttonStyle(Press(scale: 0.95))
+        .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue(detail).accessibilityAddTraits(.isButton)
     }
-}
 
-struct Drop: View {
-    @Environment(\.theme) private var theme
-    var full: Bool
-    var delay: Double = 0
-    /// Goes up when the day's goal is reached, and every drop hops in a row.
-    var wave = 0
-    var place = 0
-    @State private var fills = 0
-    var body: some View {
-        ZStack {
-            DropShape().fill(theme.water)
-                .mask(alignment: .bottom) { Rectangle().frame(height: full ? 21.5 : 0) }
-            DropShape().stroke(theme.water, style: StrokeStyle(lineWidth: 1.7, lineJoin: .round))
-        }
-        .frame(width: 17, height: 21.5)
-        .animation(.spring(duration: 0.5, bounce: 0.1).delay(full ? delay : 0), value: full)
-        .hop(fills, height: 7, delay: delay)
-        .hop(wave, height: 12, delay: 0.45 + Double(place) * 0.06)
-        .background { Burst(trigger: fills, color: theme.water, radius: 24, dots: 7) }
-        .onChange(of: full) { _, now in if now { fills += 1 } }
-    }
-}
-
-/// The same drop as the Akar icon, as a shape so it can be filled.
-struct DropShape: Shape {
-    func path(in r: CGRect) -> Path {
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: r.minX + (x - 4) / 16 * r.width, y: r.minY + (y - 2) / 20 * r.height)
-        }
-        var path = Path()
-        path.move(to: p(12, 22))
-        path.addCurve(to: p(4, 14), control1: p(7.58, 22), control2: p(4, 18.42))
-        path.addCurve(to: p(9.09, 5.13), control1: p(4, 10.5), control2: p(6.71, 7.7))
-        path.addLine(to: p(12, 2))
-        path.addLine(to: p(14.91, 5.13))
-        path.addCurve(to: p(20, 14), control1: p(17.29, 7.7), control2: p(20, 10.5))
-        path.addCurve(to: p(12, 22), control1: p(20, 18.42), control2: p(16.42, 22))
-        path.closeSubpath()
-        return path
+    /// Waits for the water page to close, so you see the bottle fill.
+    private func fillBottle() {
+        guard !watering else { return }
+        withAnimation(.snappy) { waterShown = store.data.water(on: day) }
     }
 }
