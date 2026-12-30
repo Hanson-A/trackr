@@ -83,7 +83,7 @@ class FoodTest {
     }
 
     @Test fun plansRepeat() {
-        fun food(name: String) = FoodEntry(name = name, day = "", meal = Meal.Lunch, amount = "1", nutrients = Nutrients(100.0))
+        fun food(name: String) = FoodEntry(name = name, meal = Meal.Lunch, calories = 100)
         val plan = FoodPlan(id = "P", start = "2027-01-04", weeks = 4, first = listOf(FoodPlan.Item(entry = food("Oats")), FoodPlan.Item(weekday = 2, entry = food("Eggs"))), second = listOf(FoodPlan.Item(entry = food("Rice"))))
         assertEquals("2027-01-31", plan.end)
         var d = AppData().save(plan, "2027-01-01")
