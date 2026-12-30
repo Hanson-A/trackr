@@ -219,7 +219,9 @@ struct WaterSheet: View {
     @EnvironmentObject private var store: Store
     @Environment(\.theme) private var theme
     var day: String
-    @State private var amount = 250.0
+    /// Nothing until you type it or pick one.
+    @State private var amount = 0.0
+    @State private var emptying = false
 
     private var total: Double { store.data.water(on: day) }
     private var goal: Double { Double(max(1, store.settings.waterTarget)) }
@@ -230,7 +232,7 @@ struct WaterSheet: View {
             ScrollView {
                 VStack(spacing: 24) {
                     VStack(spacing: 14) {
-                        WaterBottle(level: total / goal, height: 170)
+                        WaterBottle(level: total / goal, height: 130)
                         Text(Water.progress(total, of: goal)).font(.title.bold()).contentTransition(.numericText(value: total))
                             .accessibilityLabel("\(Water.text(total)) of \(Water.text(goal))")
                     }
@@ -241,10 +243,18 @@ struct WaterSheet: View {
                             NumberField(value: $amount, decimals: false).modifier(NumberBox(width: 96)).accessibilityLabel("Amount")
                             Text("ml").foregroundStyle(theme.secondary)
                         }
-                        Choices(options: [250.0, 355, 500, 750].map { ($0, "\(Int($0))") }, value: $amount)
+                        Choices(options: [(250.0, "250 ml"), (500.0, "500 ml")], value: $amount)
                     }
-                    Button("Log \(Water.text(amount))") { log() }
-                        .buttonStyle(FlatButton()).disabled(amount < 1).opacity(amount < 1 ? 0.5 : 1)
+                    VStack(spacing: 10) {
+                        Button("Log water") { log() }
+                            .buttonStyle(FlatButton()).disabled(amount < 1).opacity(amount < 1 ? 0.5 : 1)
+                        if total > 0 {
+                            Button("Empty it") { emptying = true }.buttonStyle(FlatButton(quiet: true, height: 44))
+                                .confirmationDialog("Empty the bottle?", isPresented: $emptying, titleVisibility: .visible) {
+                                    Button("Empty it", role: .destructive) { withAnimation(.snappy) { store.data.waterLog[day] = nil } }
+                                } message: { Text("This removes the \(Water.text(total)) logged for this day.") }
+                        }
+                    }
                     if let sips = store.data.waterLog[day], !sips.isEmpty { list(sips) }
                 }
                 .padding(20)
@@ -260,6 +270,7 @@ struct WaterSheet: View {
         withAnimation(.snappy) { store.data.waterLog[day, default: []].append(Sip(ml: amount, at: day == store.today ? Date() : nil)) }
         if before < goal && total >= goal { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         else { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
+        amount = 0
     }
 
     private func list(_ sips: [Sip]) -> some View {

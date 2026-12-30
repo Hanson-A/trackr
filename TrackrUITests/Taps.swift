@@ -55,14 +55,20 @@ final class Taps: XCTestCase {
         shot("water")
         let amount = app.textFields["Amount"].firstMatch
         amount.tap(); amount.typeText("330")
-        app.buttons["Log 330 ml"].tap(); sleep(2)
+        app.buttons["Log water"].firstMatch.tap(); sleep(2)
         shot("water-exact")
         XCTAssertTrue(app.staticTexts["1.58 L of 2 L"].exists)
-        app.buttons["750"].tap(); app.buttons["Log 750 ml"].tap(); sleep(2)
+        XCTAssertFalse(app.buttons["Log water"].firstMatch.isEnabled, "it waits for an amount")
+        app.buttons["500 ml"].tap(); app.buttons["Log water"].firstMatch.tap(); sleep(2)
         shot("water-over")
         app.buttons["Close"].firstMatch.tap(); sleep(2)
         shot("nutrition-ticked")
-        XCTAssertEqual(app.buttons["Water"].firstMatch.value as? String, "2.33 / 2 L", "it keeps counting past the goal")
+        XCTAssertEqual(app.buttons["Water"].firstMatch.value as? String, "2.08 / 2 L", "it keeps counting past the goal")
+        app.buttons["Water"].firstMatch.tap(); sleep(1)
+        app.buttons["Empty it"].firstMatch.tap(); sleep(1)
+        app.buttons.matching(identifier: "Empty it").allElementsBoundByIndex.last { $0.isHittable }?.tap(); sleep(1)
+        app.buttons["Close"].firstMatch.tap(); sleep(2)
+        XCTAssertEqual(app.buttons["Water"].firstMatch.value as? String, "0 / 2 L")
     }
 
     func test3Workout() {

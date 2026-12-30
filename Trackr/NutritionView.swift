@@ -322,6 +322,14 @@ struct NutritionView: View {
                 if water {
                     let goal = Double(max(1, store.settings.waterTarget))
                     bottle("Water", Water.progress(waterShown, of: goal)) { watering = true } picture: { WaterBottle(level: waterShown / goal) }
+                        .overlay(alignment: .bottom) {
+                            Text("Log water").font(.subheadline.weight(.semibold)).foregroundStyle(theme.onAction)
+                                .padding(.horizontal, 18).frame(height: 36)
+                                .background(theme.action, in: Capsule())
+                                .overlay { Capsule().strokeBorder(theme.actionOutline, lineWidth: outlineWidth) }
+                                .offset(y: 46).allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                        .padding(.bottom, 46)
                 }
             }
             .padding(.vertical, 4)
