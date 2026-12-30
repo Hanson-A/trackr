@@ -68,7 +68,7 @@ class TapsTest {
             tap(By.text("Nutrition")); shot("nutrition-$look")
         }
         open("gray-dark"); tap(By.text("You")); shot("you-1")
-        reach(By.text("Erase everything")); shot("you-2")
+        
     }
 
     @Test fun b_tasksAndRoutines() {
@@ -101,14 +101,36 @@ class TapsTest {
         tap(By.desc("Add")); tap(By.descStartsWith("Day, ")); shot("task-day")
     }
 
+    /** Both bottles: tick doses, log water by typing and by picking, go past the goal, then empty it. */
     @Test fun d_medicineAndWater() {
-        open("lemon-light"); tap(By.text("Nutrition"))
-        reach(By.descStartsWith("Not taken yet")).click(); Thread.sleep(900); shot("taken")
-        assertTrue(Store.data.doses(Store.date).all { it.isDone }); find(By.descStartsWith("Taken, 11"))
-        tap(By.descStartsWith("Medicine at 8")); shot("medicine-info"); phone.click(phone.displayWidth / 2, phone.displayHeight * 7 / 10)
-        assertTrue(phone.wait(Until.gone(By.text("1 capsule")), 3000)); Thread.sleep(600)
-        reach(By.desc("2 L, empty")).click(); Thread.sleep(900); shot("water-tapped"); assertTrue(Store.data.cups(Store.today) == 8); find(By.desc("2 L, full")); shot("water-full")
-        tap(By.desc("Add")); tap(By.text("Medicine")); shot("medicine-new")
+        open("lemon-light"); tap(By.text("Nutrition")); shot("bottles")
+        reach(By.descStartsWith("Medication, ")).click(); Thread.sleep(1200); shot("medication")
+        tap(By.descStartsWith("Not taken yet")); Thread.sleep(700); shot("taken"); assertTrue(Store.data.doses(Store.date).all { it.isDone }); tap(By.desc("Close")); Thread.sleep(900)
+        reach(By.text("Log water")).click(); Thread.sleep(1200); shot("water")
+        tap(By.text("500 ml")); tap(By.text("Log water")); Thread.sleep(400); shot("water-moving"); Thread.sleep(1500); assertTrue(Store.data.water(Store.today) == 1750.0)
+        type("Amount", "600"); hideKeyboard(); tap(By.text("Log water")); Thread.sleep(1800); shot("water-full"); assertTrue(Store.data.water(Store.today) == 2350.0)
+        tap(By.desc("Close")); Thread.sleep(900); find(By.text("2.35 / 2 L")); shot("water-over")
+        reach(By.text("Log water")).click(); Thread.sleep(1000); reach(By.text("Empty it")).click(); tap(By.text("Empty")); Thread.sleep(1500); assertTrue(Store.data.water(Store.today) == 0.0); shot("water-empty")
+    }
+
+    /** Goals only show on Nutrition, and change on You. */
+    @Test fun n_goalsAndYou() {
+        open("lemon-light"); tap(By.text("Nutrition")); reach(By.text("Goals")).click(); Thread.sleep(1000); shot("goals-glance")
+        tap(By.text("Edit goals")); Thread.sleep(1200); find(By.text("What I'm using")); shot("goals-1")
+        type("Weight", "180"); hideKeyboard(); reach(By.text("Lose weight")).click(); Thread.sleep(700); shot("goals-2")
+        reach(By.text("Use these goals")).click(); Thread.sleep(700); shot("goals-3")
+        assertTrue(Store.data.settings.body.weekly == -1.0 && Store.data.weights.isNotEmpty())
+        phone.pressBack(); Thread.sleep(900); shot("you-list")
+        for (page in listOf("Colours", "Reminders", "Your data", "About Trackr")) { reach(By.text(page)).click(); Thread.sleep(900); shot("you-${page.take(5).lowercase().trim()}"); tap(By.desc("Back")); Thread.sleep(700) }
+    }
+
+    @Test fun o_repeatAndIcons() {
+        open("lemon-light"); tap(By.text("Nutrition")); tap(By.desc("Add")); Thread.sleep(1200); tap(By.text("Plan")); tap(By.desc("Add Apple")); Thread.sleep(600); hideKeyboard()
+        reach(By.text("Repeat this plan")).click(); Thread.sleep(1200); shot("repeat-1")
+        tap(By.desc("Take turns with a second week")); Thread.sleep(600); reach(By.desc("Add to Lunch")).click(); Thread.sleep(1300); shot("repeat-pick"); tap(By.descStartsWith("Add ").clickable(true)); tap(By.desc("Close")); Thread.sleep(1200); shot("repeat-2")
+        reach(By.text("Plan 4 weeks")).click(); Thread.sleep(1500); shot("repeat-saved"); val plan = Store.data.foodPlans.single()
+        assertTrue(plan.second!!.isNotEmpty() && Store.data.plannedFoods.count { it.planID == plan.id } >= 28)
+        search("oreo"); Thread.sleep(7000); shot("brands")
     }
 
     @Test fun e_welcome() {
@@ -172,7 +194,7 @@ class TapsTest {
         reach(By.textStartsWith("Add meal, ")).click(); Thread.sleep(1300)
         tap(By.text("Quick add")); type("What did you have?", "Soup"); hideKeyboard(); tap(By.desc("Calories")); phone.executeShellCommand("input text 210"); Thread.sleep(700); hideKeyboard(); shot("quick")
         reach(By.text("Add food")).click(); Thread.sleep(1300); assertTrue(Store.data.foods(Store.today).any { it.name == "Soup" && it.calories == 210 })
-        tap(By.desc("Close")); shot("nutrition-full"); reach(By.text("Work out my goals")); shot("diary"); tap(By.text("Work out my goals")); shot("goals")
+        tap(By.desc("Close")); shot("nutrition-full"); reach(By.text("Goals")); shot("diary")
     }
 
     /** Needs the internet: a real barcode and a brand search. */
@@ -181,7 +203,7 @@ class TapsTest {
         tap(By.text("Scan")); shot("scan"); type("Barcode number", "3017620422003"); hideKeyboard(); tap(By.text("Look it up")); Thread.sleep(6000); shot("barcode")
         find(By.textContains("Nutella")); reach(By.text("Add")).click(); Thread.sleep(1500)
         assertTrue(Store.data.foods(Store.today).any { "Nutella" in it.name })
-        search("oreo"); reach(By.text("Search brands online")).click(); Thread.sleep(9000); shot("brands")
+        
     }
 
     /** Plans food for tomorrow and today, then ticks, unticks, replaces and removes it. */
@@ -209,17 +231,12 @@ class TapsTest {
     /** Holds a pill to change it, uses the list on the add page, then deletes it. */
     @Test fun m_medicine() {
         phone.executeShellCommand("pm grant com.hanson.trackr android.permission.POST_NOTIFICATIONS")
-        open("lemon-light"); tap(By.text("Nutrition"))
-        val pill = reach(By.desc("Medicine at 8:05 AM")).visibleCenter
-        phone.swipe(pill.x, pill.y, pill.x, pill.y, 220); Thread.sleep(900); shot("med-hold")
-        tap(By.text("Edit dose and times")); Thread.sleep(900); shot("med-edit"); type("Dose", "x"); hideKeyboard()
+        open("lemon-light"); tap(By.text("Nutrition")); reach(By.descStartsWith("Medication, ")).click(); Thread.sleep(1000)
+        tap(By.descStartsWith("Options for")); shot("med-options"); tap(By.text("Edit")); Thread.sleep(900); shot("med-edit"); type("Dose", "x"); hideKeyboard()
         tap(By.desc("Remove time 2")); reach(By.text("Save")).click(); Thread.sleep(1500)
         val one = Store.data.medicines.single(); assertTrue("changed: $one", one.times == listOf(485) && "x" in one.dose)
-        assertTrue(Store.data.doses(Store.date).single().isDone)
-        tap(By.desc("Add")); tap(By.text("Medicine")); shot("med-list")
-        tap(By.desc("Options for Medicine name")); shot("med-options"); tap(By.text("Edit")); Thread.sleep(700); find(By.text("Edit medicine")); tap(By.desc("Close"))
-        tap(By.desc("Options for Medicine name")); tap(By.text("Delete")); shot("med-delete"); tap(By.text("Delete"))
-        assertTrue(Store.data.medicines.isEmpty()); shot("med-empty")
+        tap(By.descStartsWith("Options for")); tap(By.text("Delete")); shot("med-delete"); tap(By.text("Delete")); Thread.sleep(700)
+        assertTrue(Store.data.medicines.isEmpty()); shot("med-empty"); tap(By.text("Add a medicine")); Thread.sleep(900); shot("med-new")
     }
 
     /** The pictures in the guide for friends. */
@@ -231,11 +248,11 @@ class TapsTest {
         tap(By.desc("Routines")); shot("g-routines"); tap(By.desc("Close"))
         tap(By.desc("Plan your day")); shot("g-plan-day"); tap(By.desc("Close"))
         tap(By.text("Nutrition")); Thread.sleep(1200); shot("g-nutrition")
-        reach(By.text("Work out my goals")); shot("g-diary")
+        reach(By.text("Goals")); shot("g-diary")
         tap(By.desc("Add")); Thread.sleep(1500); tap(By.text("Lunch")); search("chicken"); shot("g-search"); tap(By.desc("Clear search")); hideKeyboard()
         tap(By.text("Fast food")); tap(By.text("Tim Hortons")); shot("g-menu"); tap(By.desc("Close"))
         tap(By.text("Plan")); tap(By.text("3 planned")); shot("g-plan")
-        open("lemon-light-guide"); tap(By.text("You")); reach(By.text("Gray")); shot("g-themes")
+        open("lemon-light-guide"); tap(By.text("You")); tap(By.text("Colours")); reach(By.text("Gray")); shot("g-themes")
         open("gray-dark-guide"); shot("g-dark"); open("cobalt-dark-guide"); tap(By.text("Nutrition")); Thread.sleep(1200); shot("g-dark-food")
         phone.executeShellCommand("am broadcast -a com.android.systemui.demo -e command exit")
     }

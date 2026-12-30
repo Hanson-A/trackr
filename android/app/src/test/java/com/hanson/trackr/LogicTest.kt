@@ -50,9 +50,17 @@ class LogicTest {
     }
 
     @Test fun water() {
-        assertEquals(listOf("250 ml", "500 ml", "750 ml", "1 L", "1.25 L", "1.5 L", "1.75 L", "2 L"), (1..8).map { Water.text(it * data.dropSize()) })
-        val d = data.tapCup(3, key)
-        assertEquals(4, d.cups(key)); assertEquals(3, d.tapCup(3, key).cups(key)); assertEquals(1, d.tapCup(0, key).cups(key))
+        assertEquals("1.25 L", Water.text(1250.0)); assertEquals("2.5 / 2 L", Water.progress(2500.0, 2000.0)); assertEquals("0 / 2 L", Water.progress(0.0, 2000.0))
+        val d = data.drink(500.0, key, 1.0).drink(330.0, key, null)
+        assertEquals(830.0, d.water(key), 0.0)
+        assertEquals(330.0, d.unDrink(d.waterLog.getValue(key).first().id, key).water(key), 0.0)
+    }
+
+    /** Files from before 0.4 kept water as drops out of eight. */
+    @Test fun oldDropsBecomeAmounts() {
+        val old = AppData(water = mapOf("2026-12-28" to 3, "2026-12-27" to 8), waterDrop = mapOf("2026-12-27" to 300.0), settings = AppSettings(waterMl = 2400)).upToDate("2026-12-28")
+        assertEquals(900.0, old.water("2026-12-28"), 0.0); assertEquals(2400.0, old.water("2026-12-27"), 0.0)
+        assertTrue(old.water.isEmpty()); assertEquals(old, old.upToDate("2026-12-28"))
     }
 
     @Test fun laterMovesAnHour() {
@@ -92,7 +100,7 @@ class LogicTest {
 class FileTest {
     @Test fun savesAndReadsBack() {
         val d = AppData(medicines = listOf(Medicine(name = "Pill")), settings = AppSettings(theme = ThemeID.Gray).with(Shade.Dark))
-            .plan("Task", "2026-12-28").tapCup(2, "2026-12-28")
+            .plan("Task", "2026-12-28").drink(750.0, "2026-12-28", 5.0)
         assertEquals(d, json.decodeFromString<AppData>(json.encodeToString(d)))
     }
 
@@ -103,6 +111,6 @@ class FileTest {
         val d = json.decodeFromString<AppData>(text)
         assertEquals(ThemeID.Plain, d.settings.theme); assertEquals(Shade.Dark, d.settings.shade)
         assertTrue(d.rows(LocalDate.of(2026, 12, 28)).single().isDone)
-        assertEquals(300.0, d.dropSize(), 0.0)
+        assertEquals(900.0, d.upToDate("2026-12-28").water("2026-12-28"), 0.0)
     }
 }

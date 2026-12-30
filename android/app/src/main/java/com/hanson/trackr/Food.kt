@@ -123,6 +123,8 @@ data class FoodEntry(
     val items: List<FoodEntry>? = null,
     /** Came from the plan, so its tick can be taken back. */
     val fromPlan: Boolean? = null,
+    /** The repeating plan that put it there. */
+    val planID: String? = null,
 ) {
     val slot: Meal get() = meal ?: Meal.Snacks
     val nutrients: Nutrients get() = full ?: Nutrients(calories.toDouble(), protein.toDouble(), carbs.toDouble(), fat.toDouble())
@@ -178,11 +180,28 @@ data class WeightEntry(val day: String, val kg: Double, val fromHealth: Boolean?
 
 /** What the goal calculator needs. */
 @Serializable
-data class BodyInfo(val sex: Sex = Sex.Male, val age: Int = 25, val cm: Double = 175.0, val activity: Activity = Activity.Light, val aim: Aim = Aim.Keep) {
+data class BodyInfo(val sex: Sex = Sex.Male, val age: Int = 25, val cm: Double = 175.0, val activity: Activity = Activity.Light, val aim: Aim = Aim.Keep,
+                    /** Pounds a week, below zero to lose. Null in files from before 0.4, which had a fixed list. */
+                    val pace: Double? = null) {
+    companion object {
+        /** The fastest the app will plan for, either way. */
+        const val FASTEST_LOSS = 2.0
+        const val FASTEST_GAIN = 1.0
+        const val POUNDS_IN_KG = 2.20462
+    }
+    val weekly: Double get() = (pace ?: (aim.calories / 500)).coerceIn(-FASTEST_LOSS, FASTEST_GAIN)
+    val lowest: Double get() = if (sex == Sex.Male) 1500.0 else 1200.0
+    /** What you'd eat to stay the same. */
+    fun upkeep(kg: Double) = (10 * kg + 6.25 * cm - 5 * age + if (sex == Sex.Male) 5 else -161) * activity.factor
+    /** The pace that's left when the calories can't go any lower. */
+    fun realPace(kg: Double) = (maxOf(lowest, upkeep(kg) + weekly * 500) - upkeep(kg)) / 500
+
     @Serializable enum class Sex { @SerialName("male") Male, @SerialName("female") Female }
-    @Serializable enum class Activity(val label: String, val factor: Double) {
-        @SerialName("low") Low("Mostly sitting", 1.2), @SerialName("light") Light("Lightly active", 1.375),
-        @SerialName("active") Active("Active", 1.55), @SerialName("high") High("Very active", 1.725),
+    @Serializable enum class Activity(val label: String, val factor: Double, val detail: String) {
+        @SerialName("low") Low("Mostly sitting", 1.2, "A desk job or classes, and little or no exercise. Under 5,000 steps a day."),
+        @SerialName("light") Light("Lightly active", 1.375, "On your feet part of the day, or light exercise 1 to 3 days a week. About 5,000 to 7,500 steps."),
+        @SerialName("active") Active("Active", 1.55, "On the move most of the day, or a proper workout 3 to 5 days a week. About 7,500 to 12,500 steps."),
+        @SerialName("high") High("Very active", 1.725, "A physical job, or hard training 6 to 7 days a week. Over 12,500 steps."),
     }
     /** About 3,500 calories to a pound. */
     @Serializable enum class Aim(val label: String, val calories: Double) {
@@ -193,9 +212,8 @@ data class BodyInfo(val sex: Sex = Sex.Male, val age: Int = 25, val cm: Double =
 
     /** Mifflin-St Jeor for what the body uses, then 1.6 g of protein per kg, 28% fat, and carbs for the rest. */
     fun goals(kg: Double): Goals {
-        val rest = 10 * kg + 6.25 * cm - 5 * age + if (sex == Sex.Male) 5 else -161
-        val floor = if (sex == Sex.Male) 1500.0 else 1200.0
-        val kcal = (maxOf(floor, rest * activity.factor + aim.calories) / 10).roundToInt() * 10
+        // About 3,500 calories to a pound, so 500 a day for each pound a week.
+        val kcal = (maxOf(lowest, upkeep(kg) + weekly * 500) / 10).roundToInt() * 10
         val protein = (kg * 1.6).roundToInt()
         val fat = (kcal * 0.28 / 9).roundToInt()
         return Goals(kcal, protein, maxOf(0.0, (kcal - protein * 4 - fat * 9) / 4.0).roundToInt(), fat)
@@ -216,7 +234,7 @@ fun AppData.plan(entry: FoodEntry) = copy(plannedFoods = plannedFoods + entry.co
 /** Saves a food where it already is. New food for a day that hasn't come yet goes in the plan. */
 fun AppData.log(entry: FoodEntry, today: String): AppData = when {
     foods.any { it.id == entry.id } -> copy(foods = foods.map { if (it.id == entry.id) entry.copy(fromPlan = it.fromPlan) else it })
-    plannedFoods.any { it.id == entry.id } -> copy(plannedFoods = plannedFoods.map { if (it.id == entry.id) entry else it })
+    plannedFoods.any { it.id == entry.id } -> copy(plannedFoods = plannedFoods.map { if (it.id == entry.id) entry.copy(planID = it.planID) else it })
     entry.day > today -> plan(entry)
     else -> copy(foods = foods + entry)
 }
@@ -239,9 +257,42 @@ fun AppData.uneat(id: String): AppData {
 fun AppData.swap(old: FoodEntry, new: FoodEntry, today: String) =
     copy(plannedFoods = plannedFoods.filter { it.id != old.id }).log(new.copy(day = old.day, meal = old.slot), today)
 
+/** A week of food that repeats, or two that take turns. */
+@Serializable
+data class FoodPlan(val id: String = newId(), val start: String, val weeks: Int = 4, val first: List<Item> = emptyList(), val second: List<Item>? = null) {
+    /** One food in a plan, on every day or on one weekday (1 is Sunday). */
+    @Serializable data class Item(val id: String = newId(), val weekday: Int? = null, val entry: FoodEntry)
+
+    val end: String get() = Day.add(weeks * 7L - 1, start)
+
+    /** The foods for a day, as new entries. The first week starts on the first day, whatever weekday that is. */
+    fun foods(day: String): List<FoodEntry> {
+        val from = Day.date(start); val date = Day.date(day)
+        if (from == null || date == null || day < start || day > end) return emptyList()
+        val week = if (java.time.temporal.ChronoUnit.DAYS.between(from, date) / 7 % 2 == 1L) second ?: first else first
+        val weekday = date.dayOfWeek.value % 7 + 1
+        return week.filter { it.weekday == null || it.weekday == weekday }.map { it.entry.copy(id = newId(), day = day, fromPlan = null, planID = id) }
+    }
+    companion object { const val LONGEST = 12 }
+}
+
+/** Puts a repeating plan on its days. Days that are over, and today once a plan has started, keep what they have. */
+fun AppData.save(plan: FoodPlan, today: String): AppData {
+    val old = foodPlans.firstOrNull { it.id == plan.id }
+    val from = if (old != null && old.start <= today) Day.add(1, today) else today
+    return copy(
+        plannedFoods = plannedFoods.filter { it.planID != plan.id || it.day < from }
+            + (0L until plan.weeks * 7L).map { Day.add(it, plan.start) }.filter { it >= from }.flatMap { plan.foods(it) },
+        foodPlans = if (old != null) foodPlans.map { if (it.id == plan.id) plan else it } else foodPlans + plan,
+    )
+}
+
+fun AppData.deletePlan(id: String, today: String) =
+    copy(plannedFoods = plannedFoods.filter { it.planID != id || it.day < today }, foodPlans = foodPlans.filter { it.id != id })
+
 /** Copies foods onto another day as new entries. */
 fun AppData.copyFood(entries: List<FoodEntry>, day: String, today: String): AppData =
-    entries.fold(this) { data, old -> data.log(old.copy(id = newId(), day = day, fromPlan = null), today) }
+    entries.fold(this) { data, old -> data.log(old.copy(id = newId(), day = day, fromPlan = null, planID = null), today) }
 
 /** Turns separate foods into one meal, or a meal back into its foods. */
 fun AppData.combine(entries: List<FoodEntry>, meal: Meal, day: String): AppData {
@@ -330,6 +381,19 @@ object FoodList {
         val wanted = words(text)
         if (wanted.isEmpty()) return emptyList()
         return rows.mapNotNull { row -> score(wanted, row.words, row.common)?.let { row.item to it } }.sortedBy { it.second }.take(limit).map { it.first }
+    }
+
+    /** The built-in list and the brands together, best match first. */
+    fun merge(text: String, found: List<FoodItem>, online: List<FoodItem>): List<FoodItem> {
+        if (online.isEmpty()) return found
+        val wanted = words(text)
+        fun rank(food: FoodItem, i: Int, brand: Boolean): Double {
+            val score = score(wanted, words(if (brand) "${food.name} ${food.brand.orEmpty()}" else food.name), brand || food.isCommon == true)
+            // Ones without all the words stay in the order they came, after the rest.
+            return if (score == null) (if (brand) 100.0 else 200.0) + i else score + if (brand) 3 else 0
+        }
+        return (found.mapIndexed { i, food -> food to rank(food, i, false) } + online.mapIndexed { i, food -> food to rank(food, i, true) })
+            .sortedBy { it.second }.map { it.first }.distinctBy { it.id }
     }
 
     /** Drops words from the front, usually a brand, until something fits. */
@@ -434,7 +498,7 @@ object OpenFoodFacts {
             val link = URL(url).openConnection() as HttpURLConnection
             try {
                 link.connectTimeout = 12_000; link.readTimeout = 12_000
-                link.setRequestProperty("User-Agent", "Trackr/0.2 (Android; personal app; github.com/Hanson-A)")
+                link.setRequestProperty("User-Agent", "Trackr/0.4 (Android; personal app; github.com/Hanson-A)")
                 if (link.responseCode == 404) return null
                 if (link.responseCode != 200) throw Offline()
                 return Json.parseToJsonElement(link.inputStream.use { it.readBytes().decodeToString() }).jsonObject

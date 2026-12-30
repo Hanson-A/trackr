@@ -23,7 +23,7 @@ object Demo {
         var d = AppData(
             items = items, dayRoutines = listOf(morning, evening, DayRoutine(name = "Clean up", weekdays = setOf(1, 4))), medicines = listOf(med),
             done = mapOf(today to listOf(items[0].id, items[1].id, "${med.id}-485").associateWith { Moment.now() }),
-            water = mapOf(today to 5),
+            waterLog = mapOf(today to listOf(Sip(ml = 500.0, at = Moment.now() - 9000), Sip(ml = 750.0, at = Moment.now() - 3000))),
             foods = listOf(
                 FoodEntry(day = today, name = "Tea", kind = FoodKind.Drink, calories = 30, carbs = 7, meal = Meal.Breakfast),
                 FoodEntry(day = today, name = "Burger and drink", kind = FoodKind.FastFood, calories = 760, protein = 48, carbs = 80, fat = 27, meal = Meal.Lunch),

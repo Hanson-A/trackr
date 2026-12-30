@@ -81,4 +81,32 @@ class FoodTest {
         assertEquals(FoodKind.FastFood, d.foods[0].kind); assertEquals(Meal.Dinner, d.foods[0].slot); assertEquals(FoodSource.OpenFoodFacts, d.foods[0].food!!.source)
         assertEquals("Egg", d.planned("2026-12-30").single().name)
     }
+
+    @Test fun plansRepeat() {
+        fun food(name: String) = FoodEntry(name = name, day = "", meal = Meal.Lunch, amount = "1", nutrients = Nutrients(100.0))
+        val plan = FoodPlan(id = "P", start = "2027-01-04", weeks = 4, first = listOf(FoodPlan.Item(entry = food("Oats")), FoodPlan.Item(weekday = 2, entry = food("Eggs"))), second = listOf(FoodPlan.Item(entry = food("Rice"))))
+        assertEquals("2027-01-31", plan.end)
+        var d = AppData().save(plan, "2027-01-01")
+        assertEquals(30, d.plannedFoods.size)
+        assertEquals(listOf("Oats", "Eggs"), d.planned("2027-01-04").map { it.name }); assertEquals(listOf("Rice"), d.planned("2027-01-11").map { it.name }); assertEquals(listOf("Oats"), d.planned("2027-01-19").map { it.name })
+        d = d.removeFood(d.planned("2027-01-05").single().id); assertTrue(d.planned("2027-01-05").isEmpty()); assertEquals(plan, d.foodPlans.single())
+        d = d.save(plan.copy(second = null), "2027-01-06")
+        assertTrue(d.planned("2027-01-05").isEmpty()); assertEquals(listOf("Oats", "Eggs"), d.planned("2027-01-11").map { it.name })
+        d = d.deletePlan("P", "2027-01-06"); assertEquals(2, d.plannedFoods.size); assertTrue(d.foodPlans.isEmpty())
+    }
+
+    @Test fun paceAndGoals() {
+        val info = BodyInfo(BodyInfo.Sex.Male, 20, 178.0, BodyInfo.Activity.Active)
+        val keep = info.copy(pace = 0.0).goals(80.0).calories
+        assertEquals(keep - 1000, info.copy(pace = -2.0).goals(80.0).calories); assertEquals(-2.0, info.copy(pace = -9.0).weekly, 0.0)
+        assertEquals(-1.0, info.copy(aim = BodyInfo.Aim.Lose).weekly, 0.0)
+        assertEquals("Lose 1.5 lb a week", paceText(-1.5, false)); assertEquals("Lose 0.9 kg a week", paceText(-0.9 * BodyInfo.POUNDS_IN_KG, true))
+        val own = AppSettings(calorieGoal = 2200, proteinGoal = 150).fitted()
+        assertEquals(150, own.proteinGoal); assertTrue(kotlin.math.abs(own.proteinGoal * 4 + own.carbsGoal * 4 + own.fatGoal * 9 - 2200) <= 5)
+    }
+
+    @Test fun iconsFollowTheName() {
+        assertEquals("cookie", FoodIcons.guess("Chocolate chip cookie", FoodKind.Snack, null)); assertEquals("coffee", FoodIcons.guess("Coffee, brewed", FoodKind.Drink, null))
+        assertEquals("bowl", FoodIcons.guess("Zzz", FoodKind.Meal, null))
+    }
 }

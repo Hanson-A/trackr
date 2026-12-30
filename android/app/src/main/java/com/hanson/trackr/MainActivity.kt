@@ -82,22 +82,22 @@ private fun Tabs() {
     var picked by remember { mutableStateOf(Tab.Today) }
     val tab = if (picked in tabs) picked else Tab.Today
     var adding by remember { mutableStateOf(false) }
-    var medicine by remember { mutableStateOf(false) }
     val haze = rememberHazeState()
 
+    LaunchedEffect(Store.goTo) { Store.goTo?.let { picked = it; Store.goTo = null } }
+    LaunchedEffect(tab) { if (tab != Tab.You) Store.youPage = null }
     LaunchedEffect(Store.planning) { if (Store.planning) { adding = false; picked = Tab.Today } }
     Box(Modifier.fillMaxSize()) {
         Crossfade(tab, Modifier.fillMaxSize().hazeSource(haze).background(theme.background), tween(180), label = "tab") {
             when (it) {
                 Tab.Today -> TodayScreen()
-                Tab.Health -> if (settings.showNutrition) NutritionScreen { medicine = true } else HealthScreen { medicine = true }
+                Tab.Health -> if (settings.showNutrition) NutritionScreen() else HealthScreen()
                 Tab.You -> YouScreen()
             }
         }
         BottomBar(tab, tabs, haze, Modifier.align(Alignment.BottomCenter), { picked = it }) { adding = true }
     }
     if (adding) Sheet({ adding = false }) { AddSheet(if (tab != Tab.Health) Kind.Task else if (settings.showNutrition) Kind.Food else if (settings.showMedicine) Kind.Medicine else Kind.Task) }
-    if (medicine) Sheet({ medicine = false }) { AddSheet(Kind.Medicine) }
     if (Store.planning) Sheet({ Store.planning = false }) { PlanSheet() }
 }
 

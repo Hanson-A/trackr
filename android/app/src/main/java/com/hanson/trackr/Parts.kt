@@ -76,6 +76,17 @@ fun Icon(name: String, size: Dp = 24.dp, color: Color = LocalContentColor.curren
         "share" -> R.drawable.icon_share; "bell" -> R.drawable.icon_bell; "left" -> R.drawable.icon_left; "right" -> R.drawable.icon_right
         "search" -> R.drawable.icon_search; "barcode" -> R.drawable.icon_barcode; "star" -> R.drawable.icon_star; "star-on" -> R.drawable.icon_star_on
         "more" -> R.drawable.icon_more; "calculator" -> R.drawable.icon_calculator; "bowl" -> R.drawable.icon_bowl; "burger" -> R.drawable.icon_burger
+        "sparkles" -> R.drawable.icon_sparkles; "stats" -> R.drawable.icon_stats; "info" -> R.drawable.icon_info; "coffee" -> R.drawable.icon_coffee; "chocolate" -> R.drawable.icon_chocolate
+        "cookie" -> R.drawable.icon_cookie; "milk" -> R.drawable.icon_milk; "icecream" -> R.drawable.icon_icecream; "shake" -> R.drawable.icon_shake; "tea" -> R.drawable.icon_tea
+        "can" -> R.drawable.icon_can; "pizza" -> R.drawable.icon_pizza; "soup" -> R.drawable.icon_soup; "noodles" -> R.drawable.icon_noodles; "sushi" -> R.drawable.icon_sushi
+        "salad" -> R.drawable.icon_salad; "taco" -> R.drawable.icon_taco; "hotdog" -> R.drawable.icon_hotdog; "fries" -> R.drawable.icon_fries; "sandwich" -> R.drawable.icon_sandwich
+        "donut" -> R.drawable.icon_donut; "cake" -> R.drawable.icon_cake; "croissant" -> R.drawable.icon_croissant; "popcorn" -> R.drawable.icon_popcorn; "honey" -> R.drawable.icon_honey
+        "cereal" -> R.drawable.icon_cereal; "candy" -> R.drawable.icon_candy; "yogurt" -> R.drawable.icon_yogurt; "rice" -> R.drawable.icon_rice; "shrimp" -> R.drawable.icon_shrimp
+        "fish" -> R.drawable.icon_fish; "chicken" -> R.drawable.icon_chicken; "steak" -> R.drawable.icon_steak; "ham" -> R.drawable.icon_ham; "egg" -> R.drawable.icon_egg
+        "cheese" -> R.drawable.icon_cheese; "bread" -> R.drawable.icon_bread; "beer" -> R.drawable.icon_beer; "wine" -> R.drawable.icon_wine; "water" -> R.drawable.icon_water
+        "bottle" -> R.drawable.icon_bottle; "watermelon" -> R.drawable.icon_watermelon; "banana" -> R.drawable.icon_banana; "grape" -> R.drawable.icon_grape; "cherry" -> R.drawable.icon_cherry
+        "orange" -> R.drawable.icon_orange; "avocado" -> R.drawable.icon_avocado; "carrot" -> R.drawable.icon_carrot; "broccoli" -> R.drawable.icon_broccoli; "corn" -> R.drawable.icon_corn
+        "nut" -> R.drawable.icon_nut
         "chips" -> R.drawable.icon_chips; "apple" -> R.drawable.icon_apple; "soda" -> R.drawable.icon_soda
         else -> error("no icon called $name")
     }

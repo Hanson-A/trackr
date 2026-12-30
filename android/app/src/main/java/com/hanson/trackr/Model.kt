@@ -118,15 +118,28 @@ data class AppData(
     val done: Map<String, Map<String, Double>> = emptyMap(),
     /** day -> row -> new time after tapping Later */
     val moved: Map<String, Map<String, Int>> = emptyMap(),
-    /** day -> full drops, out of eight */
+    /** day -> each amount of water */
+    val waterLog: Map<String, List<Sip>> = emptyMap(),
+    val foodPlans: List<FoodPlan> = emptyList(),
+    /** food -> the icon you chose for it */
+    val foodIcons: Map<String, String> = emptyMap(),
+    /** day -> full drops, out of eight. From before 0.4, and empty once moved over. */
     val water: Map<String, Int> = emptyMap(),
     /** day -> millilitres in one drop, so changing the goal doesn't rewrite older days */
     val waterDrop: Map<String, Double> = emptyMap(),
     val settings: AppSettings = AppSettings(),
 )
 
+/** Water you drank. Amounts from before 0.4 have no time. */
+@Serializable
+data class Sip(val id: String = newId(), val ml: Double, val at: Double? = null)
+
 object Water {
+    /** Water used to be logged in eight drops. Only read to move old files over. */
     const val DROPS = 8
+
+    /** "1.25 / 2 L", and it keeps counting past the goal. */
+    fun progress(ml: Double, goal: Double): String = "${num(ml / 1000)} / ${num(goal / 1000)} L"
 
     /** "750 ml", "1.25 L" */
     fun text(ml: Double): String {
@@ -308,16 +321,19 @@ fun AppData.save(routine: DayRoutine, tasks: List<PlanItem>): AppData {
 fun AppData.deleteRoutine(id: String) =
     copy(dayRoutines = dayRoutines.filter { it.id != id }, items = items.filter { it.routine != id })
 
-fun AppData.cups(day: String): Int = water[day] ?: 0
+/** Millilitres so far. */
+fun AppData.water(day: String): Double = waterLog[day].orEmpty().sumOf { it.ml }
+fun AppData.drink(ml: Double, day: String, at: Double?) = copy(waterLog = waterLog + (day to waterLog[day].orEmpty() + Sip(ml = ml, at = at)))
+fun AppData.unDrink(id: String, day: String) = copy(waterLog = waterLog + (day to waterLog[day].orEmpty().filter { it.id != id }))
 
-/** Millilitres in one drop. Today follows the goal. */
-fun AppData.dropSize(): Double = settings.waterMl.toDouble() / Water.DROPS
-
-/** Tapping the last filled drop empties it, any other drop fills up to there. */
-fun AppData.tapCup(index: Int, today: String): AppData = copy(
-    waterDrop = waterDrop + (today to dropSize()),
-    water = water + (today to if (cups(today) == index + 1) index else index + 1),
-)
+/** Brings files from older versions up to date. */
+fun AppData.upToDate(today: String): AppData {
+    if (water.isEmpty()) return this
+    val now = settings.waterMl.toDouble() / Water.DROPS
+    val moved = water.filter { it.value > 0 && it.key !in waterLog }
+        .mapValues { (day, drops) -> listOf(Sip(ml = Math.round(drops * (if (day == today) now else waterDrop[day] ?: now)).toDouble())) }
+    return copy(waterLog = waterLog + moved, water = emptyMap(), waterDrop = emptyMap())
+}
 
 // Reminders
 

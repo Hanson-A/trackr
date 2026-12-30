@@ -25,6 +25,9 @@ object Store {
     var planning by mutableStateOf(false)
     /** The day open on Nutrition, or null for today. */
     var foodDay by mutableStateOf<String?>(null)
+    /** The page open on You, and a tab to jump to. */
+    var youPage by mutableStateOf<YouPage?>(null)
+    var goTo by mutableStateOf<Tab?>(null)
 
     private lateinit var app: Context
     private var loaded = false
@@ -46,7 +49,7 @@ object Store {
         loaded = true
         val file = AtomicFile(file())
         val raw = runCatching { file.readFully().decodeToString() }.getOrNull() ?: return
-        runCatching { json.decodeFromString<AppData>(raw) }.onSuccess { data = it }.onFailure {
+        runCatching { json.decodeFromString<AppData>(raw) }.onSuccess { data = it.upToDate(today) }.onFailure {
             // Never overwrite data this version can't read. Keep a copy instead.
             File(app.filesDir, "trackr-backup-${System.currentTimeMillis()}.json").writeText(raw)
         }
@@ -83,6 +86,6 @@ object Store {
     fun read(context: Context, uri: Uri): AppData? = runCatching {
         val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
         require("\"settings\"" in text && "\"items\"" in text)
-        json.decodeFromString<AppData>(text).run { copy(settings = settings.copy(welcomed = true)) }
+        json.decodeFromString<AppData>(text).upToDate(today).run { copy(settings = settings.copy(welcomed = true)) }
     }.getOrNull()
 }

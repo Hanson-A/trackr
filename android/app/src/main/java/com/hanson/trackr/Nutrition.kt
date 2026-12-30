@@ -36,12 +36,12 @@ private sealed interface Open {
     data class Swap(val entry: FoodEntry) : Open
     data class Keep(val meal: SavedMeal) : Open
     data object Goals : Open
+    data class Icon(val choice: IconChoice) : Open
 }
 
 @Composable
-fun NutritionScreen(addMedicine: () -> Unit) {
+fun NutritionScreen() {
     val data = Store.data
-    val settings = data.settings
     val today = Store.today
     val day = Store.foodDay ?: today
     val ahead = day > today
@@ -52,12 +52,9 @@ fun NutritionScreen(addMedicine: () -> Unit) {
         DayTitle(day, today)
         Ring(day, ahead) { open = Open.Edit(it) }
         Macros(if (ahead) data.planned(day).total() else data.foods(day).total())
-        if (day == today) {
-            if (settings.showMedicine && data.medicines.isNotEmpty()) MedicinePart(addMedicine)
-            if (settings.showWater) WaterRow()
-        }
+        Bottles(day)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { for (meal in Meal.entries) MealPart(meal, day, today) { open = it } }
-        FlatButton("Work out my goals", Modifier.fillMaxWidth(), "calculator", quiet = true, height = 44.dp) { open = Open.Goals }
+        FlatButton("Goals", Modifier.fillMaxWidth(), "calculator", quiet = true, height = 44.dp) { open = Open.Goals }
     }
     val close = { open = null }
     when (val now = open) {
@@ -66,7 +63,8 @@ fun NutritionScreen(addMedicine: () -> Unit) {
         is Open.Pick -> Sheet(close) { FoodPicker(day, now.meal) }
         is Open.Swap -> Sheet(close) { FoodPicker(day, now.entry.slot, "Instead of ${now.entry.name}", onAdd = { new -> Store.change { swap(now.entry, new, today) } }) }
         is Open.Keep -> Sheet(close) { MealForm(saved = now.meal) }
-        Open.Goals -> Sheet(close) { GoalForm() }
+        Open.Goals -> Sheet(close) { GoalsGlance() }
+        is Open.Icon -> Sheet(close) { IconPicker(now.choice) }
     }
 }
 
@@ -136,7 +134,7 @@ private fun Ring(day: String, ahead: Boolean, edit: (FoodEntry) -> Unit) {
                 LaunchedEffect(Unit) { size.animateTo(1f, spring(0.5f, Spring.StiffnessLow)) }
                 Box(Modifier.offset((cos(angle) * 113).dp, (sin(angle) * 113).dp).tap("${entry.name}, ${entry.calories} calories") { edit(entry) }
                     .size(44.dp).graphicsLayer { scaleX = size.value; scaleY = size.value }, Alignment.Center) {
-                    Icon(entry.kind.icon, 42.dp, theme.ink, Modifier.floating(i))
+                    Icon(entry.icon, 42.dp, theme.ink, Modifier.floating(i))
                 }
             }
         }
@@ -197,12 +195,13 @@ private fun MealPart(meal: Meal, day: String, today: String, open: (Open) -> Uni
         } }
         entries.forEachIndexed { i, entry -> key(entry.id) {
             Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                FoodLine(entry.kind, entry.name, entry.detail, Modifier.weight(1f)) { open(Open.Edit(entry)) }
+                FoodLine(entry.icon, entry.name, entry.detail, Modifier.weight(1f)) { open(Open.Edit(entry)) }
                 T("${entry.calories}", Type.headline)
                 Options("Options for ${entry.name}", "dots") { item ->
                     if (day != today) item("Copy to today") { Store.change { copyFood(listOf(entry), today, today) } }
                     if (entry.items != null) item("Split into separate foods") { Store.change { split(entry.id) } }
                     entry.food?.let { food -> item(if (data.isSaved(food)) "Remove from saved" else "Save this food") { Store.change { toggleSaved(food) } } }
+                    item("Change the icon") { open(Open.Icon(IconChoice(entry.iconKey, entry.name, entry.icon))) }
                     item("Delete") { Store.change { removeFood(entry.id) } }
                 }
                 if (entry.fromPlan == true) Box(Modifier.offset(x = 10.dp)) { Tick(true, "Ate ${entry.name}") { Store.change { uneat(entry.id) } } }
@@ -218,11 +217,12 @@ private fun MealPart(meal: Meal, day: String, today: String, open: (Open) -> Uni
 private fun PlannedRow(entry: FoodEntry, ahead: Boolean, open: (Open) -> Unit) {
     val theme = LocalTheme.current
     Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        FoodLine(entry.kind, entry.name, listOfNotNull(if (ahead) null else "Planned", entry.detail, "${entry.calories} Cals").joinToString(), Modifier.weight(1f),
+        FoodLine(entry.icon, entry.name, listOfNotNull(if (ahead) null else "Planned", entry.detail, "${entry.calories} Cals").joinToString(), Modifier.weight(1f),
             if (ahead) theme.ink else theme.secondary) { open(Open.Edit(entry)) }
         Options("Options for ${entry.name}", "dots") { item ->
             item("Replace") { open(Open.Swap(entry)) }
             item("Change the amount") { open(Open.Edit(entry)) }
+            item("Change the icon") { open(Open.Icon(IconChoice(entry.iconKey, entry.name, entry.icon))) }
             if (entry.items != null) item("Split into separate foods") { Store.change { split(entry.id) } }
             item("Remove") { Store.change { removeFood(entry.id) } }
         }
@@ -232,9 +232,9 @@ private fun PlannedRow(entry: FoodEntry, ahead: Boolean, open: (Open) -> Unit) {
 
 /** An icon, a name and one line about it. */
 @Composable
-fun FoodLine(kind: FoodKind, name: String, detail: String?, modifier: Modifier = Modifier, color: Color = LocalTheme.current.ink, open: () -> Unit) =
+fun FoodLine(icon: String, name: String, detail: String?, modifier: Modifier = Modifier, color: Color = LocalTheme.current.ink, open: () -> Unit) =
     Row(modifier.heightIn(min = 48.dp).tap(scale = 0.98f, action = open), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        Icon(kind.icon, 25.dp, LocalTheme.current.listIcon)
+        Icon(icon, 25.dp, LocalTheme.current.listIcon)
         Column(Modifier.weight(1f).padding(vertical = 4.dp), Arrangement.spacedBy(1.dp)) {
             T(name, Type.headline, color, lines = 2)
             if (!detail.isNullOrEmpty()) T(detail, Type.foot, LocalTheme.current.secondary, lines = 1)

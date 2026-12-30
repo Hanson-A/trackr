@@ -125,7 +125,7 @@ private fun AddButton(label: String, action: () -> Unit) {
 }
 
 @Composable
-private fun SheetTop(title: String, trailing: @Composable () -> Unit = { Spacer(Modifier.size(44.dp)) }) {
+fun SheetTop(title: String, trailing: @Composable () -> Unit = { Spacer(Modifier.size(44.dp)) }) {
     val close = LocalClose.current
     Row(Modifier.fillMaxWidth().padding(14.dp, 14.dp, 14.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton("close", "Close", 20.dp, action = close)
@@ -179,6 +179,9 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
     var dishes by remember { mutableStateOf(emptyList<FastFood.Dish>()) }
     var allDishes by remember { mutableStateOf(false) }
     var online by remember { mutableStateOf(emptyList<FoodItem>()) }
+    // Searches from this visit, so going back a letter doesn't ask again.
+    val known = remember { mutableMapOf<String, List<FoodItem>>() }
+    var repeating by remember { mutableStateOf<FoodPlan?>(null) }
     var searching by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var side by remember { mutableStateOf(Side.Recent) }
@@ -195,17 +198,13 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
     }
     fun quick(food: FoodItem) = add(FoodEntry.of(food, meal = meal, day = target))
     fun again(entry: FoodEntry) = add(entry.copy(id = newId(), day = target, meal = meal, fromPlan = null))
-    fun searchOnline() {
-        val text = query.trim()
-        if (text.isEmpty() || searching) return
-        searching = true
-        scope.launch {
-            val list = withContext(Dispatchers.IO) { runCatching { OpenFoodFacts.search(text) }.getOrNull() }
-            searching = false
-            if (text != query.trim()) return@launch
-            online = list.orEmpty()
-            note = if (list == null) "Couldn't reach Open Food Facts. Check your connection and try again." else if (list.isEmpty()) "Nothing found for \"$text\"." else null
-        }
+    suspend fun searchOnline(text: String) {
+        known[text]?.let { online = it; return }
+        searching = true; note = null
+        try {
+            val list = withContext(Dispatchers.IO) { runCatching { OpenFoodFacts.search(text.trim()) }.getOrNull() }
+            if (list != null) { known[text] = list; online = list } else note = "Brands need the internet. Check your connection and try again."
+        } finally { searching = false }
     }
 
     LaunchedEffect(Unit) { loadFoods(context); ready = true }
@@ -219,6 +218,10 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
             (if (menus.isEmpty()) FoodList.searchLoosely(text) else FoodList.search(text)) to menus
         }
         found = list; dishes = menus; allDishes = false
+        // Brands come from the internet, so they wait until you stop typing.
+        if (text.trim().length < 3) return@LaunchedEffect
+        if (text !in known) delay(450)
+        searchOnline(text)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -237,7 +240,8 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
                         if (planning) DayRowPicker(planDay, today) { planDay = it; added = 0 }
                         if (onAdd == null) MealChoices(meal) { meal = it }
                         if (planning) PlanSoFar(planDay, showPlan, { showPlan = !showPlan }) { tool = Tool.Edit(it) }
-                        SearchBox("Search foods", query, { query = it }) { searchOnline() }
+                        if (planning) Repeats(planDay) { repeating = it }
+                        SearchBox("Search foods", query, { query = it })
                     }
                 }
                 if (query.isBlank()) {
@@ -256,7 +260,7 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
                             val recent = data.recentFoods()
                             if (recent.isEmpty()) empty("Foods you log show up here, so the next time is one tap.")
                             rows(recent, { it.id }) { entry ->
-                                Found(entry.kind, entry.name, listOfNotNull(entry.food?.brand, entry.amountText, "${entry.calories} Cals"),
+                                Found(entry.icon, entry.name, listOfNotNull(entry.food?.brand, entry.amountText, "${entry.calories} Cals"),
                                     { val food = entry.food; if (food != null) tool = Tool.Portion(food) else again(entry) }) { again(entry) }
                             }
                         }
@@ -269,7 +273,7 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
                             if (data.savedMeals.isEmpty()) empty("Group foods you eat together, or build a recipe and log it by the serving.")
                             rows(data.savedMeals, { it.id }) { saved ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    FoodLine(FoodKind.Meal, saved.name, "${if (saved.items.size == 1) "1 food" else "${saved.items.size} foods"}, ${saved.perServing.kcal.roundToInt()} Cals a serving",
+                                    FoodLine(saved.food.icon, saved.name, "${if (saved.items.size == 1) "1 food" else "${saved.items.size} foods"}, ${saved.perServing.kcal.roundToInt()} Cals a serving",
                                         Modifier.weight(1f)) { tool = Tool.Portion(saved.food) }
                                     IconButton("edit", "Edit ${saved.name}", 20.dp, theme.secondary) { tool = Tool.Recipe(saved) }
                                     AddButton("Add ${saved.name}") { quick(saved.food) }
@@ -278,7 +282,7 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
                         }
                         Side.FastFood -> rows(FastFood.chains, { it.id }) { chain ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                FoodLine(FoodKind.FastFood, chain.name, "${chain.dishes.size} items", Modifier.weight(1f)) { tool = Tool.Menu(chain) }
+                                FoodLine("burger", chain.name, "${chain.dishes.size} items", Modifier.weight(1f)) { tool = Tool.Menu(chain) }
                                 Icon("right", 18.dp, theme.secondary)
                             }
                         }
@@ -296,17 +300,19 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
                     }
                     if (own.isNotEmpty()) { section("Yours"); rows(own, { "own-${it.id}" }) { food -> Found(food, { tool = Tool.Portion(food) }) { quick(food) } } }
                     if (!dishesLast) menus()
-                    if (found.isNotEmpty()) { section("Foods"); rows(found, { it.id }) { food -> Found(food, { tool = Tool.Portion(food) }) { quick(food) } } }
+                    val foods = FoodList.merge(query, found, online)
+                    if (foods.isNotEmpty()) { section("Foods"); rows(foods, { "food-${it.id}" }) { food -> Found(food, { tool = Tool.Portion(food) }) { quick(food) } } }
                     if (dishesLast) menus()
-                    section("Brands", "Open Food Facts")
-                    if (online.isEmpty()) item("online") {
-                        Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp)) {
-                            note?.let { T(it, color = theme.secondary) }
-                            if (searching) Box(Modifier.fillMaxWidth().height(50.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 3.dp) }
-                            else FlatButton("Search brands online", Modifier.fillMaxWidth(), quiet = true, height = 44.dp) { searchOnline() }
+                    if (searching) item("online") {
+                        Row(Modifier.fillMaxWidth().height(50.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp); T("Looking for brands", color = theme.secondary)
                         }
-                    }
-                    rows(online, { "online-${it.id}" }) { food -> Found(food, { tool = Tool.Portion(food) }) { quick(food) } }
+                    } else note?.let { text -> item("online") {
+                        Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+                            T(text, color = theme.secondary)
+                            FlatButton("Look for brands again", Modifier.fillMaxWidth(), quiet = true, height = 44.dp) { scope.launch { searchOnline(query) } }
+                        }
+                    } }
                     item("hand") { FlatButton("Add it by hand", Modifier.fillMaxWidth().padding(top = 16.dp), quiet = true, height = 44.dp) { tool = Tool.Quick } }
                 }
             }
@@ -314,6 +320,7 @@ fun FoodPicker(day: String, start: Meal, title: String = "", several: Boolean = 
         DoneBar(added, if (planning) "planned" else "added")
     }
 
+    repeating?.let { plan -> Sheet({ repeating = null }) { RepeatSheet(plan) } }
     val done = { tool = null }
     when (val now = tool) {
         null -> {}
@@ -376,7 +383,7 @@ private fun PlanSoFar(day: String, open: Boolean, toggle: () -> Unit, edit: (Foo
         if (open) for (entry in entries) key(entry.id) {
             Line()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FoodLine(entry.kind, entry.name, "${entry.slot.name}, ${entry.calories} Cals", Modifier.weight(1f)) { edit(entry) }
+                FoodLine(entry.icon, entry.name, "${entry.slot.name}, ${entry.calories} Cals", Modifier.weight(1f)) { edit(entry) }
                 IconButton("close", "Remove ${entry.name} from the plan", 16.dp) { Store.change { removeFood(entry.id) } }
             }
         }
@@ -397,12 +404,12 @@ private fun <V> LazyListScope.rows(list: List<V>, id: (V) -> String, row: @Compo
 
 @Composable
 private fun Found(food: FoodItem, open: () -> Unit, add: () -> Unit) =
-    Found(food.kind, food.name, listOfNotNull(food.brand, food.usual.label, "${food.usualCalories} Cals"), open, add)
+    Found(food.icon, food.name, listOfNotNull(food.brand, food.usual.label, "${food.usualCalories} Cals"), open, add)
 
 @Composable
-private fun Found(kind: FoodKind, name: String, detail: List<String>, open: () -> Unit, add: () -> Unit) =
+private fun Found(icon: String, name: String, detail: List<String>, open: () -> Unit, add: () -> Unit) =
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FoodLine(kind, name, detail.joinToString(), Modifier.weight(1f), open = open); AddButton("Add $name", add)
+        FoodLine(icon, name, detail.joinToString(), Modifier.weight(1f), open = open); AddButton("Add $name", add)
     }
 
 /** One menu item. The + adds it straight away, or asks for the size first. */
@@ -410,7 +417,7 @@ private fun Found(kind: FoodKind, name: String, detail: List<String>, open: () -
 private fun DishRow(dish: FastFood.Dish, showsChain: Boolean, open: () -> Unit, add: (FoodItem) -> Unit) {
     var asking by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FoodLine(dish.kind, dish.name, if (showsChain) "${dish.chain}, ${dish.calories}" else dish.calories, Modifier.weight(1f), open = open)
+        FoodLine(dish.usual.icon, dish.name, if (showsChain) "${dish.chain}, ${dish.calories}" else dish.calories, Modifier.weight(1f), open = open)
         Box {
             AddButton("Add ${dish.name}") { if (dish.sizes.size == 1) add(dish.sizes[0]) else asking = true }
             DropdownMenu(asking, { asking = false }) {
@@ -473,6 +480,8 @@ fun PortionSheet(food: FoodItem, start: Meal, day: String, old: FoodEntry? = nul
     var amount by remember { mutableDoubleStateOf(old?.amount ?: 1.0) }
     var meal by remember { mutableStateOf(start) }
     var picking by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf<IconChoice?>(null) }
+    choosing?.let { Sheet({ choosing = null }) { IconPicker(it) } }
     val sizes = remember(food) { FastFood.sizes(food) }
     val now = item.per100 * (portion.grams * amount / 100)
     val logged = old != null && Store.data.isLogged(old.id)
@@ -496,7 +505,10 @@ fun PortionSheet(food: FoodItem, start: Meal, day: String, old: FoodEntry? = nul
         }
         Column(Modifier.weight(1f).scrolls().imePadding().navigationBarsPadding().padding(22.dp), Arrangement.spacedBy(22.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(food.kind.icon, 48.dp, theme.ink)
+                Box(Modifier.tap("Change the icon", 0.9f) { choosing = IconChoice(item.id, food.name, item.icon) }.size(58.dp)) {
+                    Icon(item.icon, 48.dp, theme.ink, Modifier.align(Alignment.Center))
+                    Box(Modifier.align(Alignment.BottomEnd).background(theme.background, CircleShape).padding(3.dp)) { Icon("edit", 15.dp, theme.ink) }
+                }
                 Column { T(food.name, Type.title); food.brand?.let { T(it, color = theme.secondary) } }
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -670,7 +682,7 @@ fun MealForm(entry: FoodEntry? = null, saved: SavedMeal? = null, onSave: ((FoodE
             SectionTitle("Foods", if (items.isEmpty()) null else "${big(total.kcal.roundToInt())} Cals")
             for (item in items) key(item.id) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FoodLine(item.kind, item.name, listOfNotNull(item.detail, "${item.calories} Cals").joinToString(), Modifier.weight(1f)) { changing = item }
+                    FoodLine(item.icon, item.name, listOfNotNull(item.detail, "${item.calories} Cals").joinToString(), Modifier.weight(1f)) { changing = item }
                     IconButton("close", "Remove ${item.name}", 16.dp) { items = items.filter { it.id != item.id } }
                 }
                 Line()
@@ -752,44 +764,4 @@ private fun BarcodeSheet(meal: Meal, day: String, onSave: (FoodEntry) -> Unit) {
     }
     food?.let { item -> Sheet({ food = null }) { PortionSheet(item, meal, day) { onSave(it); close() } } }
     if (byHand) Sheet({ byHand = false }) { QuickForm(remember { FoodEntry(day = day, meal = meal) }) { onSave(it); close() } }
-}
-
-// Goals
-
-@Composable
-fun GoalForm() {
-    val settings = Store.data.settings
-    var body by remember { mutableStateOf(settings.body) }
-    val inKg = settings.weightInKg
-    var kg by remember { mutableDoubleStateOf(Store.data.weights.lastOrNull()?.kg ?: 0.0) }
-    val inches = (body.cm / 2.54).roundToInt()
-    fun tall(new: Int) { body = body.copy(cm = new.coerceIn(48, 95) * 2.54) }
-    val ok = kg in 35.0..350.0
-    SheetFrame("Work out my goals", "Use these goals", canSave = ok, save = {
-        val goals = body.goals(kg)
-        Store.change { copy(settings = this.settings.copy(body = body, calorieGoal = goals.calories, proteinGoal = goals.protein, carbsGoal = goals.carbs, fatGoal = goals.fat)).logWeight(kg, Store.today) }
-    }) {
-        Choices(listOf(BodyInfo.Sex.Male to "Male", BodyInfo.Sex.Female to "Female"), body.sex) { body = body.copy(sex = it) }
-        Column {
-            Stepper("Age", "${body.age}", { body = body.copy(age = maxOf(18, body.age - 1)) }) { body = body.copy(age = minOf(90, body.age + 1)) }; Line()
-            Stepper("Height", "${inches / 12} ft ${inches % 12} in", { tall(inches - 1) }) { tall(inches + 1) }; Line()
-            Row(Modifier.heightIn(min = 52.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                T("Weight", Type.headline, modifier = Modifier.weight(1f))
-                val theme = LocalTheme.current
-                Box(Modifier.width(76.dp).box(theme.surface, theme.outline, RoundedCornerShape(12.dp)).padding(8.dp, 7.dp), Alignment.Center) {
-                    NumberInput(if (inKg) kg else kg * 2.20462, "Weight", { kg = if (inKg) it else it / 2.20462 }, Modifier.fillMaxWidth(), show = { num(it, 1) })
-                }
-                Box(Modifier.width(104.dp)) { Choices(listOf(false to "lb", true to "kg"), inKg) { Store.settings { copy(weightInKg = it) } } }
-            }
-        }
-        @Composable fun <V> pick(title: String, options: List<Pair<V, String>>, value: V, change: (V) -> Unit) =
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { T(title, Type.headline); for (two in options.chunked(2)) Choices(two, value, change) }
-        pick("How active are you, not counting workouts?", BodyInfo.Activity.entries.map { it to it.label }, body.activity) { body = body.copy(activity = it) }
-        pick("What do you want to do?", BodyInfo.Aim.entries.map { it to it.label }, body.aim) { body = body.copy(aim = it) }
-        if (ok) Card {
-            val goals = body.goals(kg)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { T("${big(goals.calories)} Cals a day", Type.big); T("${goals.protein} g protein, ${goals.carbs} g carbs, ${goals.fat} g fat") }
-        }
-        Note("An estimate from the Mifflin-St Jeor formula. You can change any number yourself on the You tab. If you have a health condition, check with a doctor or dietitian first.")
-    }
 }

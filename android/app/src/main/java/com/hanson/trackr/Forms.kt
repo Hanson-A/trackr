@@ -205,7 +205,7 @@ private fun RepeatRow(item: PlanItem, new: DayRoutine?, change: (PlanItem, DayRo
 private fun soft(days: String) = if (days in setOf("Every day", "Weekdays", "Weekends")) days.lowercase() else days
 
 @Composable
-fun MedicineForm(start: Medicine) {
+fun MedicineForm(start: Medicine, showsList: Boolean = true) {
     var medicine by remember { mutableStateOf(start) }
     val exists = remember { Store.data.medicines.any { it.id == start.id } }
     val ask = rememberNotificationAsk()
@@ -217,7 +217,7 @@ fun MedicineForm(start: Medicine) {
             if (medicine.remind) ask()
         },
     ) {
-        if (!exists && Store.data.medicines.isNotEmpty()) {
+        if (showsList && !exists && Store.data.medicines.isNotEmpty()) {
             MedicineList()
             SectionTitle("Add another")
         }
